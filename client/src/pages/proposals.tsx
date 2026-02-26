@@ -39,15 +39,42 @@ import {
   Download,
   Upload,
   RefreshCw,
+  DollarSign,
 } from "lucide-react";
 
-const STATUS_FILTERS: { label: string; value: ProposalStatus | "all"; countKey?: string }[] = [
+type FilterValue = ProposalStatus | "all" | "ending_soon" | "completed";
+
+const STATUS_FILTERS: { label: string; value: FilterValue }[] = [
   { label: "All", value: "all" },
   { label: "Draft", value: "draft" },
   { label: "Awaiting acceptance", value: "sent" },
   { label: "Lost", value: "declined" },
   { label: "Accepted", value: "accepted" },
+  { label: "Ending soon", value: "ending_soon" },
+  { label: "Completed", value: "completed" },
 ];
+
+function relativeTime(date: string | Date | null | undefined): string {
+  if (!date) return "";
+  const now = new Date();
+  const d = new Date(date);
+  const diffMs = now.getTime() - d.getTime();
+  const diffSec = Math.floor(diffMs / 1000);
+  const diffMin = Math.floor(diffSec / 60);
+  const diffHr = Math.floor(diffMin / 60);
+  const diffDays = Math.floor(diffHr / 24);
+  const diffWeeks = Math.floor(diffDays / 7);
+  const diffMonths = Math.floor(diffDays / 30);
+
+  if (diffSec < 60) return "Just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  if (diffWeeks < 5) return `${diffWeeks}w ago`;
+  if (diffMonths < 12) return `${diffMonths}mo ago`;
+  return formatDate(date);
+}
 
 function statusDisplay(status: string): string {
   switch (status) {
@@ -58,9 +85,17 @@ function statusDisplay(status: string): string {
   }
 }
 
+function isEndingSoon(proposal: Proposal): boolean {
+  if (proposal.status !== "accepted" || !proposal.acceptedAt) return false;
+  const accepted = new Date(proposal.acceptedAt);
+  const now = new Date();
+  const diffDays = Math.floor((now.getTime() - accepted.getTime()) / (1000 * 60 * 60 * 24));
+  return diffDays > 300;
+}
+
 export default function Proposals() {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProposalStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<FilterValue>("all");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -93,8 +128,24 @@ export default function Proposals() {
     },
   });
 
-  const filtered = (proposals ?? []).filter((p) => {
-    const matchStatus = statusFilter === "all" || p.status === statusFilter;
+  const allProposals = proposals ?? [];
+
+  const filtered = allProposals.filter((p) => {
+    let matchStatus = false;
+    switch (statusFilter) {
+      case "all":
+        matchStatus = true;
+        break;
+      case "ending_soon":
+        matchStatus = isEndingSoon(p);
+        break;
+      case "completed":
+        matchStatus = p.status === "accepted";
+        break;
+      default:
+        matchStatus = p.status === statusFilter;
+        break;
+    }
     const matchSearch =
       !search ||
       p.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -103,23 +154,25 @@ export default function Proposals() {
     return matchStatus && matchSearch;
   });
 
-  const counts = {
-    all: (proposals ?? []).length,
-    draft: (proposals ?? []).filter((p) => p.status === "draft").length,
-    sent: (proposals ?? []).filter((p) => p.status === "sent").length,
-    declined: (proposals ?? []).filter((p) => p.status === "declined").length,
-    accepted: (proposals ?? []).filter((p) => p.status === "accepted").length,
+  const counts: Record<FilterValue, number> = {
+    all: allProposals.length,
+    draft: allProposals.filter((p) => p.status === "draft").length,
+    sent: allProposals.filter((p) => p.status === "sent").length,
+    declined: allProposals.filter((p) => p.status === "declined").length,
+    accepted: allProposals.filter((p) => p.status === "accepted").length,
+    ending_soon: allProposals.filter((p) => isEndingSoon(p)).length,
+    completed: allProposals.filter((p) => p.status === "accepted").length,
   };
 
   const totalValue = filtered.reduce((s, p) => s + p.total, 0);
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
+      <div className="flex items-center justify-between gap-4 flex-wrap px-6 py-4 border-b border-border">
         <h1 className="text-xl font-semibold tracking-tight" data-testid="text-proposals-title">
           Proposals
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-export-proposals">
             <Download className="w-3.5 h-3.5" />
             Export
@@ -139,9 +192,9 @@ export default function Proposals() {
 
       <div className="border-b border-border">
         <div className="px-6 pt-3">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-wrap">
             {STATUS_FILTERS.map((f) => {
-              const count = counts[f.value as keyof typeof counts] ?? 0;
+              const count = counts[f.value] ?? 0;
               return (
                 <button
                   key={f.value}
@@ -164,8 +217,8 @@ export default function Proposals() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-6 py-3 border-b border-border">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <Input
@@ -184,7 +237,7 @@ export default function Proposals() {
             {filtered.length} results · {formatCurrency(totalValue)}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-send-bulk">
             <Send className="w-3.5 h-3.5" />
             Send
@@ -192,6 +245,10 @@ export default function Proposals() {
           <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-renew">
             <RefreshCw className="w-3.5 h-3.5" />
             Renew
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-adjust-pricing">
+            <DollarSign className="w-3.5 h-3.5" />
+            Adjust pricing
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -211,10 +268,10 @@ export default function Proposals() {
         {isLoading ? (
           <div className="divide-y divide-border">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3.5">
+              <div key={i} className="grid grid-cols-[1fr_1.5fr_130px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3.5">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-5 w-24" />
                 <Skeleton className="h-4 w-16" />
                 <Skeleton className="h-4 w-16" />
                 <Skeleton className="h-4 w-24" />
@@ -250,7 +307,7 @@ export default function Proposals() {
           </div>
         ) : (
           <div>
-            <div className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-2.5 border-b border-border bg-muted/30">
+            <div className="grid grid-cols-[1fr_1.5fr_130px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-2.5 border-b border-border bg-muted/30">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Client</p>
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Proposal Name</p>
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</p>
@@ -261,91 +318,90 @@ export default function Proposals() {
               <div className="w-6" />
             </div>
             <div className="divide-y divide-border">
-              {filtered.map((proposal) => (
-                <div
-                  key={proposal.id}
-                  className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3 hover:bg-muted/20 transition-colors"
-                  data-testid={`row-proposal-${proposal.id}`}
-                >
-                  <p className="text-sm truncate">{proposal.clientName}</p>
-                  <div className="min-w-0">
-                    <Link href={`/proposals/${proposal.id}/edit`}>
-                      <p className="text-sm font-medium truncate cursor-pointer hover:text-primary transition-colors">
-                        {proposal.title}
+              {filtered.map((proposal) => {
+                const latestDate = proposal.acceptedAt || proposal.sentAt || proposal.createdAt;
+                return (
+                  <div
+                    key={proposal.id}
+                    className="grid grid-cols-[1fr_1.5fr_130px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3 hover:bg-muted/20 transition-colors"
+                    data-testid={`row-proposal-${proposal.id}`}
+                  >
+                    <p className="text-sm truncate" data-testid={`text-client-${proposal.id}`}>{proposal.clientName}</p>
+                    <div className="min-w-0">
+                      <Link href={`/proposals/${proposal.id}/edit`}>
+                        <p className="text-sm font-medium truncate cursor-pointer hover:text-primary transition-colors" data-testid={`link-proposal-${proposal.id}`}>
+                          {proposal.title}
+                        </p>
+                      </Link>
+                    </div>
+                    <div>
+                      <StatusBadge status={proposal.status} />
+                    </div>
+                    <p className="text-xs text-muted-foreground" data-testid={`text-start-${proposal.id}`}>{formatDate(proposal.createdAt)}</p>
+                    <p className="text-xs text-muted-foreground" data-testid={`text-end-${proposal.id}`}>
+                      {proposal.sentAt ? formatDate(proposal.sentAt) : "—"}
+                    </p>
+                    <div data-testid={`text-activity-${proposal.id}`}>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        {statusDisplay(proposal.status)}
                       </p>
-                    </Link>
-                  </div>
-                  <div>
-                    <StatusBadge status={proposal.status} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">{formatDate(proposal.createdAt)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {proposal.sentAt ? formatDate(proposal.sentAt) : "—"}
-                  </p>
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
-                      {statusDisplay(proposal.status)}
+                      <p className="text-[11px] text-muted-foreground">
+                        {relativeTime(latestDate)}
+                      </p>
+                    </div>
+                    <p className="text-sm font-medium text-right" data-testid={`text-value-${proposal.id}`}>
+                      {formatCurrency(proposal.total)}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {proposal.acceptedAt
-                        ? formatDate(proposal.acceptedAt)
-                        : proposal.sentAt
-                        ? formatDate(proposal.sentAt)
-                        : formatDate(proposal.createdAt)}
-                    </p>
-                  </div>
-                  <p className="text-sm font-medium text-right">
-                    {formatCurrency(proposal.total)}
-                  </p>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="shrink-0"
-                        data-testid={`menu-proposal-${proposal.id}`}
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem asChild>
-                        <Link href={`/proposals/${proposal.id}/edit`}>
-                          <Pencil className="w-3.5 h-3.5 mr-2" />
-                          Edit
-                        </Link>
-                      </DropdownMenuItem>
-                      {proposal.status === "draft" && (
-                        <DropdownMenuItem
-                          onClick={() => sendMutation.mutate(proposal.id)}
-                          disabled={sendMutation.isPending}
-                          data-testid={`action-send-${proposal.id}`}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          data-testid={`menu-proposal-${proposal.id}`}
                         >
-                          <Send className="w-3.5 h-3.5 mr-2" />
-                          Send to Client
-                        </DropdownMenuItem>
-                      )}
-                      {proposal.clientToken && (
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
                         <DropdownMenuItem asChild>
-                          <Link href={`/view/${proposal.clientToken}`}>
-                            <Eye className="w-3.5 h-3.5 mr-2" />
-                            Preview Client View
+                          <Link href={`/proposals/${proposal.id}/edit`}>
+                            <Pencil className="w-3.5 h-3.5 mr-2" />
+                            Edit
                           </Link>
                         </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() => setDeleteId(proposal.id)}
-                        data-testid={`action-delete-${proposal.id}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 mr-2" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ))}
+                        {proposal.status === "draft" && (
+                          <DropdownMenuItem
+                            onClick={() => sendMutation.mutate(proposal.id)}
+                            disabled={sendMutation.isPending}
+                            data-testid={`action-send-${proposal.id}`}
+                          >
+                            <Send className="w-3.5 h-3.5 mr-2" />
+                            Send to Client
+                          </DropdownMenuItem>
+                        )}
+                        {proposal.clientToken && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/view/${proposal.clientToken}`}>
+                              <Eye className="w-3.5 h-3.5 mr-2" />
+                              Preview Client View
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => setDeleteId(proposal.id)}
+                          data-testid={`action-delete-${proposal.id}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

@@ -6,7 +6,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 
 - **Dashboard** — Metrics overview: revenue, collected, outstanding, acceptance rate, recent proposals, outstanding invoices
 - **Deals** — Kanban board with stages: New, Qualifying, Negotiating, Closed. Summary metrics (Open, Likely to win, At risk, Avg deal value)
-- **Proposals** — Table with columns: Client, Proposal Name, Status, Start, End, Activity, Value. Filter tabs with counts (All, Draft, Awaiting acceptance, Lost, Accepted). Bulk actions (Send, Renew, More actions)
+- **Proposals** — Table with columns: Client, Proposal Name, Status, Start, End, Activity, Value. Filter tabs with counts (All, Draft, Awaiting acceptance, Lost, Accepted, Ending soon, Completed). Bulk actions (Send, Renew, Adjust pricing, More actions). Status mapping: sent→"Awaiting acceptance", declined→"Lost", accepted→"Completed". Activity shows relative dates.
 - **Payments** — Split into 3 sub-pages:
   - **Billing** — Table of billing items with Client, Service Name, Bill on Date, Price Type, Amount
   - **Collections** — Table with Client, Invoice, Status, Billed On, Est. Payout, Payment Method, Payment Progress, Amount. Summary metrics
