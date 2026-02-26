@@ -33,45 +33,46 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
+import { SERVICES_DATA } from "@/data/services-data";
 
-interface ServiceData {
-  id: string;
-  name: string;
-  description: string;
-  priceType: string;
-  price: number;
-  taxRate: string;
-  billingMode: string;
-  activeServices: number;
+function stripHtml(html: string): string {
+  if (!html) return "";
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>\s*/gi, "\n\n")
+    .replace(/<p>/gi, "")
+    .replace(/<\/ul>\s*/gi, "\n")
+    .replace(/<ul>/gi, "")
+    .replace(/<\/li>/gi, "\n")
+    .replace(/<li>/gi, "  • ")
+    .replace(/<strong>/gi, "")
+    .replace(/<\/strong>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\t/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
-
-const SERVICES_DB: Record<string, ServiceData> = {
-  s1: { id: "s1", name: "1099 Preparation", description: "Preparation of 1099 forms for contractors and vendors.", priceType: "Fixed", price: 200, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 1 },
-  s2: { id: "s2", name: "1120S S-Corporation Tax Return", description: "Complete preparation and filing of S-Corporation tax returns.", priceType: "Fixed", price: 1500, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 6 },
-  s3: { id: "s3", name: "Accounting Services - Basic Annual Accounting Services", description: "Based on the information being entered and reconciled in an accounting software package.\n\nThis includes:\n\n• Preparation of Annual Special Purpose Financial Reports including fixed asset schedule\n• Preparation of your Income Tax Return\n• Dividend Statements\n• Access to our email advice line", priceType: "Fixed", price: 500, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 5 },
-  s4: { id: "s4", name: "Accounting Services - Annual (up to $100K)", description: "Annual accounting services for businesses with revenue up to $100K.", priceType: "Fixed", price: 100, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 4 },
-  s5: { id: "s5", name: "Accounting Services - Annual (up to $1M)", description: "Annual accounting services for businesses with revenue up to $1M.", priceType: "Fixed", price: 750, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 1 },
-  s6: { id: "s6", name: "Accounting Services - Annual (up to $500K)", description: "Annual accounting services for businesses with revenue up to $500K.", priceType: "Fixed", price: 250, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 3 },
-  s7: { id: "s7", name: "Basic Company/Trust Annual Accounting", description: "Annual accounting services for company and trust structures.", priceType: "Fixed", price: 400, taxRate: "Exempt (0.00%)", billingMode: "Manual", activeServices: 1 },
-  s8: { id: "s8", name: "Budgeting & Forecasting Services", description: "Comprehensive budgeting and financial forecasting services.", priceType: "Fixed", price: 170, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 0 },
-  s9: { id: "s9", name: "Initial Budgeting & Cash Flow Forecasting", description: "Initial setup of budgeting and cash flow forecasting models.", priceType: "Fixed", price: 1600, taxRate: "Exempt (0.00%)", billingMode: "Manual", activeServices: 0 },
-  s10: { id: "s10", name: "Monthly Bookkeeping", description: "Monthly bookkeeping and reconciliation services.", priceType: "Fixed", price: 550, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 7 },
-  s11: { id: "s11", name: "Consulting - Unit Cost", description: "Consulting services billed per unit/hour.", priceType: "Unit Price", price: 75, taxRate: "Exempt (0.00%)", billingMode: "Automatic", activeServices: 2 },
-  s12: { id: "s12", name: "Premium Annual Accounting Services", description: "Premium tier annual accounting and advisory services.", priceType: "Fixed", price: 800, taxRate: "Exempt (0.00%)", billingMode: "Manual", activeServices: 0 },
-};
 
 export default function ServiceEditor() {
   const params = useParams<{ id: string }>();
   const serviceId = params.id;
-  const existing = serviceId ? SERVICES_DB[serviceId] : null;
+  const existing = serviceId ? SERVICES_DATA.find((s) => s.id === serviceId) : null;
   const isNew = !existing;
   const { toast } = useToast();
 
   const [name, setName] = useState(existing?.name ?? "");
-  const [description, setDescription] = useState(existing?.description ?? "");
+  const [description, setDescription] = useState(
+    existing?.description ? stripHtml(existing.description) : ""
+  );
   const [priceType, setPriceType] = useState(existing?.priceType ?? "Fixed");
   const [price, setPrice] = useState(existing?.price?.toString() ?? "");
-  const [taxRate, setTaxRate] = useState(existing?.taxRate ?? "Exempt (0.00%)");
+  const [taxRate, setTaxRate] = useState(() => {
+    if (!existing?.taxRate) return "Exempt (0.00%)";
+    const rate = existing.taxRate;
+    if (rate === "Exempt") return "Exempt (0.00%)";
+    if (rate.includes("(")) return rate;
+    return `${rate} (0.00%)`;
+  });
   const [billingMode, setBillingMode] = useState(existing?.billingMode ?? "Automatic");
   const [activeTab, setActiveTab] = useState<"details" | "apps">("details");
   const [serviceTermsEnabled, setServiceTermsEnabled] = useState(false);
