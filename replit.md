@@ -14,7 +14,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - **Clients** — Table with status filters (All, Leads, Active, Inactive), search, action toolbar
 - **Services** — Table with Name, Price Type, Billing Mode, Active Services, Price, Price Insights (star ratings)
 - **Forms** — Table with Form Name, Completed, Awaiting Responses, Last Response
-- **Proposal Builder** — 7-step wizard matching Ignition app: General (name, client, contract), Services (add from library with service type modal), Payments (Credit/Debit/ACH toggles), Terms (rich text editor with placeholders), Documents (signable documents table), Presentation (email/proposal preview with Introduction/Pricing/Next Steps sections), Send (summary with create & send)
+- **Proposal Builder** — 7-step wizard matching Ignition app: General (name, client, contract), Services (add from library with service type modal, optional toggle per service — optional services excluded from subtotals, AI suggests both optional and required services), Payments (Credit/Debit/ACH toggles), Terms (rich text editor with placeholders), Documents (signable documents table), Presentation (email/proposal preview with Introduction/Pricing/Next Steps sections), Send (summary with create & send)
 - **Client View** — Public proposal page where clients can accept or decline
 - **AI Prompt** — Interactive Gemini AI prompt editor: write, edit, and test prompts with model selection, response display, and copy-to-clipboard
 

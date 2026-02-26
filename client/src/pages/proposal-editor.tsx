@@ -1051,6 +1051,15 @@ function ServicesStep({
     });
   };
 
+  const toggleServiceOptional = (serviceId: string) => {
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [activeOptionId]: (prev[activeOptionId] || []).map((s) =>
+        s.id === serviceId ? { ...s, optional: !s.optional } : s
+      ),
+    }));
+  };
+
   const updateOption = (id: string, updates: Partial<ProposalOption>) => {
     setOptions((prev) => prev.map((o) => (o.id === id ? { ...o, ...updates } : o)));
   };
@@ -1117,26 +1126,26 @@ Here is the full services catalog (format: id|name|price|priceType|billingMode):
 ${catalogSummary}
 
 Please do the following:
-1. OPTION 1: Give Option 1 a descriptive name and short description based on its current services (e.g. "Core Accounting & Compliance"). Also suggest 2-4 additional services from the catalog that complement it.
-2. OPTION 2: Create a mid-tier package. Pick services from the catalog that make sense as a step-up from Option 1. Include 3-6 services with a good name and description.
-3. OPTION 3: Create a premium/comprehensive package. Pick services from the catalog for a top-tier offering. Include 4-8 services with a good name and description.
+1. OPTION 1: Give Option 1 a descriptive name and short description based on its current services (e.g. "Core Accounting & Compliance"). Also suggest 2-4 additional services from the catalog that complement it. Mark each as "optional": true (add-on the client can opt into) or "optional": false (required/included by default).
+2. OPTION 2: Create a mid-tier package. Pick services from the catalog that make sense as a step-up from Option 1. Include 3-6 services with a good name and description. Mark 1-2 services as optional add-ons.
+3. OPTION 3: Create a premium/comprehensive package. Pick services from the catalog for a top-tier offering. Include 4-8 services with a good name and description. Mark 1-3 services as optional add-ons.
 
 Respond in this exact JSON format (no markdown, no code fences):
 {
   "option1": {
     "name": "Descriptive name for Option 1",
     "description": "Short description",
-    "recommendations": [{"serviceId": "catalog_id_here"}]
+    "recommendations": [{"serviceId": "catalog_id_here", "optional": false}]
   },
   "option2": {
     "name": "Option 2 name",
     "description": "Short description",
-    "services": [{"serviceId": "catalog_id_here"}]
+    "services": [{"serviceId": "catalog_id_here", "optional": false}]
   },
   "option3": {
     "name": "Option 3 name",
     "description": "Short description",
-    "services": [{"serviceId": "catalog_id_here"}]
+    "services": [{"serviceId": "catalog_id_here", "optional": false}]
   }
 }
 
@@ -1147,7 +1156,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
       const text = (data.text || "").replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
       const parsed = JSON.parse(text);
 
-      const makeServiceFromCatalog = (serviceId: string, freq: string): ProposalService | null => {
+      const makeServiceFromCatalog = (serviceId: string, freq: string, isOptional: boolean = false): ProposalService | null => {
         const svc = SERVICES_DATA.find((s) => s.id === serviceId);
         if (!svc) return null;
         return {
@@ -1158,7 +1167,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
           quantity: 1,
           billingMode: svc.billingMode,
           billingFrequency: freq,
-          optional: false,
+          optional: isOptional,
         };
       };
 
@@ -1175,7 +1184,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
         const recs = parsed.option1.recommendations || parsed.recommendations || [];
         if (recs.length > 0) {
           const newServices = recs
-            .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+            .map((r: { serviceId: string; optional?: boolean }) => makeServiceFromCatalog(r.serviceId, "monthly", r.optional === true))
             .filter(Boolean) as ProposalService[];
 
           if (newServices.length > 0) {
@@ -1187,7 +1196,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
         }
       } else if (parsed.recommendations?.length > 0) {
         const newServices = parsed.recommendations
-          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .map((r: { serviceId: string; optional?: boolean }) => makeServiceFromCatalog(r.serviceId, "monthly", r.optional === true))
           .filter(Boolean) as ProposalService[];
 
         if (newServices.length > 0) {
@@ -1200,7 +1209,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
 
       if (parsed.option2?.services?.length > 0) {
         const opt2Services = parsed.option2.services
-          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .map((r: { serviceId: string; optional?: boolean }) => makeServiceFromCatalog(r.serviceId, "monthly", r.optional === true))
           .filter(Boolean) as ProposalService[];
 
         setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
@@ -1218,7 +1227,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
 
       if (parsed.option3?.services?.length > 0) {
         const opt3Services = parsed.option3.services
-          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .map((r: { serviceId: string; optional?: boolean }) => makeServiceFromCatalog(r.serviceId, "monthly", r.optional === true))
           .filter(Boolean) as ProposalService[];
 
         setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
@@ -1247,10 +1256,10 @@ Only use service IDs from the catalog. Return valid JSON only.`;
   const monthlyServices = activeServices.filter((s) => s.billingFrequency === "monthly");
   const oneTimeServices = activeServices.filter((s) => s.billingFrequency === "one_time");
   const otherServices = activeServices.filter((s) => s.billingFrequency !== "monthly" && s.billingFrequency !== "one_time");
-  const monthlyTotal = monthlyServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
-  const oneTimeTotal = oneTimeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
-  const otherTotal = otherServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
-  const total = activeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const monthlyTotal = monthlyServices.filter((s) => !s.optional).reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const oneTimeTotal = oneTimeServices.filter((s) => !s.optional).reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const otherTotal = otherServices.filter((s) => !s.optional).reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const total = activeServices.filter((s) => !s.optional).reduce((sum, s) => sum + s.price * s.quantity, 0);
 
   const billingFreqLabel = billingFreq === "recurring"
     ? `every ${billingInterval === 1 ? "" : billingInterval + " "}month${billingInterval > 1 ? "s" : ""}`
@@ -1502,7 +1511,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
             </div>
 
             {monthlyServices.map((svc: ProposalService) => (
-              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} onToggleOptional={() => toggleServiceOptional(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
             ))}
           </div>
 
@@ -1581,7 +1590,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
             </div>
 
             {oneTimeServices.map((svc: ProposalService) => (
-              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} onToggleOptional={() => toggleServiceOptional(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
             ))}
           </div>
 
@@ -1626,7 +1635,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
             </div>
 
             {otherServices.map((svc: ProposalService) => (
-              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} onToggleOptional={() => toggleServiceOptional(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
             ))}
           </div>
         )}
@@ -1741,7 +1750,7 @@ Only use service IDs from the catalog. Return valid JSON only.`;
   );
 }
 
-function ServiceRow({ service, onRemove, onDuplicate, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; onDuplicate: () => void; priceInsightsEnabled: boolean }) {
+function ServiceRow({ service, onRemove, onDuplicate, onToggleOptional, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; onDuplicate: () => void; onToggleOptional: () => void; priceInsightsEnabled: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-3 items-center border-b border-gray-50" data-testid={`service-row-${service.id}`}>
       <div className="flex items-center gap-1.5 min-w-0">
@@ -1770,7 +1779,7 @@ function ServiceRow({ service, onRemove, onDuplicate, priceInsightsEnabled }: { 
         <Zap className="w-3 h-3 text-green-500" />
         <span className="text-xs text-gray-600">{service.billingMode}</span>
       </div>
-      <Switch checked={service.optional} className="scale-75" data-testid={`switch-optional-${service.id}`} />
+      <Switch checked={service.optional} onCheckedChange={onToggleOptional} className="scale-75" data-testid={`switch-optional-${service.id}`} />
       <Popover>
         <PopoverTrigger asChild>
           <button className="text-gray-400 hover:text-gray-600" data-testid={`button-service-menu-${service.id}`}>

@@ -4,14 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -30,6 +22,7 @@ export default function Services() {
   );
 
   const allSelected = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+  const someSelected = filtered.some((s) => selectedIds.has(s.id));
 
   function toggleAll() {
     if (allSelected) {
@@ -40,20 +33,28 @@ export default function Services() {
   }
 
   function toggleOne(id: string) {
-    const next = new Set(selectedIds);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    setSelectedIds(next);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   }
+
+  function getRating(service: typeof SERVICES_DATA[0]): number {
+    return Math.floor((service.name.length + service.price) % 5) + 1;
+  }
+
+  const gridCols = "grid-cols-[36px_1fr_100px_110px_120px_100px_130px_36px]";
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
+      <div className="flex items-center justify-between gap-4 flex-wrap px-6 py-4 border-b border-border">
         <h1 className="text-xl font-semibold tracking-tight" data-testid="text-services-title">Services</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-export-services">
             <Download className="w-3.5 h-3.5" />
             Export
@@ -64,15 +65,15 @@ export default function Services() {
           </Button>
           <Link href="/services/new">
             <Button size="sm" data-testid="button-new-service">
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 mr-1" />
               New service
             </Button>
           </Link>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-6 py-3 border-b border-border">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <Input
@@ -88,7 +89,7 @@ export default function Services() {
             Filters
           </Button>
           <span className="text-sm text-muted-foreground" data-testid="text-services-count">
-            {filtered.length} results
+            {filtered.length} result{filtered.length !== 1 ? "s" : ""}
           </span>
         </div>
         {selectedIds.size > 0 && (
@@ -115,7 +116,7 @@ export default function Services() {
               {!search && (
                 <Link href="/services/new">
                   <Button size="sm" className="mt-1" data-testid="button-create-first-service">
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-4 h-4 mr-1" />
                     Create Service
                   </Button>
                 </Link>
@@ -123,54 +124,49 @@ export default function Services() {
             </div>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="w-10">
-                  <Checkbox
-                    checked={allSelected}
-                    onCheckedChange={toggleAll}
-                    aria-label="Select all"
-                    data-testid="checkbox-select-all"
-                  />
-                </TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider">Name</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[100px]">Price Type</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[110px]">Billing Mode</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[120px]">Active Services</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[90px] text-right">Price</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[130px]">Price Insights</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <div>
+            <div className={`grid ${gridCols} items-center gap-4 px-6 py-2.5 border-b border-border bg-muted/30`}>
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={toggleAll}
+                aria-label="Select all"
+                data-testid="checkbox-select-all"
+                className={someSelected && !allSelected ? "data-[state=checked]:bg-primary" : ""}
+              />
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Name</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Price Type</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Billing Mode</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Active Services</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider text-right">Price</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Price Insights</p>
+              <div className="w-6" />
+            </div>
+            <div className="divide-y divide-border">
               {filtered.map((service) => {
-                const rating = Math.floor((service.name.length + service.price) % 5) + 1;
+                const rating = getRating(service);
                 const isSelected = selectedIds.has(service.id);
                 return (
-                  <TableRow
+                  <div
                     key={service.id}
-                    data-state={isSelected ? "selected" : undefined}
+                    className={`grid ${gridCols} items-center gap-4 px-6 py-3 hover-elevate transition-colors cursor-default ${
+                      isSelected ? "bg-muted/40" : ""
+                    }`}
                     data-testid={`row-service-${service.id}`}
                   >
-                    <TableCell>
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={() => toggleOne(service.id)}
-                        aria-label={`Select ${service.name}`}
-                        data-testid={`checkbox-service-${service.id}`}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Link href={`/services/${service.id}`}>
-                        <span className="text-sm font-medium hover:underline cursor-pointer truncate block" data-testid={`link-service-${service.id}`}>
-                          {service.name}
-                        </span>
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{service.priceType}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{service.billingMode}</TableCell>
-                    <TableCell>
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => toggleOne(service.id)}
+                      aria-label={`Select ${service.name}`}
+                      data-testid={`checkbox-service-${service.id}`}
+                    />
+                    <Link href={`/services/${service.id}`}>
+                      <span className="text-sm font-medium hover:underline cursor-pointer truncate block" data-testid={`link-service-${service.id}`}>
+                        {service.name}
+                      </span>
+                    </Link>
+                    <p className="text-sm text-muted-foreground" data-testid={`text-price-type-${service.id}`}>{service.priceType}</p>
+                    <p className="text-sm text-muted-foreground" data-testid={`text-billing-mode-${service.id}`}>{service.billingMode}</p>
+                    <div data-testid={`text-active-services-${service.id}`}>
                       {service.activeServices > 0 ? (
                         <span className="text-sm cursor-pointer hover:underline" data-testid={`link-adjust-pricing-${service.id}`}>
                           {service.activeServices} Adjust pricing
@@ -178,43 +174,39 @@ export default function Services() {
                       ) : (
                         <span className="text-sm text-muted-foreground">0</span>
                       )}
-                    </TableCell>
-                    <TableCell className="text-sm font-medium text-right">{formatCurrency(service.price)}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-3.5 h-3.5 ${
-                              i < rating
-                                ? "text-violet-500 fill-violet-500"
-                                : "text-muted-foreground/30"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="shrink-0" aria-label="More actions" data-testid={`menu-service-${service.id}`}>
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem asChild data-testid={`menu-edit-service-${service.id}`}>
-                            <Link href={`/services/${service.id}`}>Edit</Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem data-testid={`menu-duplicate-service-${service.id}`}>Duplicate</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive focus:text-destructive" data-testid={`menu-delete-service-${service.id}`}>Delete</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <p className="text-sm font-medium text-right" data-testid={`text-price-${service.id}`}>{formatCurrency(service.price)}</p>
+                    <div className="flex items-center gap-0.5" data-testid={`rating-service-${service.id}`}>
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < rating
+                              ? "text-violet-500 fill-violet-500"
+                              : "text-muted-foreground/30"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="shrink-0" aria-label="More actions" data-testid={`menu-service-${service.id}`}>
+                          <MoreVertical className="w-4 h-4 text-muted-foreground" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuItem asChild data-testid={`menu-edit-service-${service.id}`}>
+                          <Link href={`/services/${service.id}`}>Edit</Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem data-testid={`menu-duplicate-service-${service.id}`}>Duplicate</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive focus:text-destructive" data-testid={`menu-delete-service-${service.id}`}>Delete</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 );
               })}
-            </TableBody>
-          </Table>
+            </div>
+          </div>
         )}
       </div>
     </div>
