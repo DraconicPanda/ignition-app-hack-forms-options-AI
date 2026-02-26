@@ -1239,7 +1239,7 @@ function ServicesStep({
 
       {activeServices.length > 0 && (
         <>
-      <div className="flex items-center justify-end gap-4 mb-4">
+          <div className="flex items-center justify-end gap-4 mb-4">
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <span>Price insights</span>
           <Switch
@@ -1264,7 +1264,7 @@ function ServicesStep({
       </button>
 
       {monthlyServices.length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 mb-6" data-testid="section-monthly-services">
+        <div className="bg-white rounded-lg border border-gray-200 mb-6 overflow-hidden" data-testid="section-monthly-services">
           <div className="p-4 pb-2 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
@@ -1316,7 +1316,7 @@ function ServicesStep({
           </div>
 
           <div className="px-4">
-            <div className="grid grid-cols-[1fr_120px_120px_100px_80px_30px] gap-2 py-2 border-b border-gray-100">
+            <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-2 border-b border-gray-100">
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Service</span>
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price</span>
               {priceInsightsEnabled && <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price insights</span>}
@@ -1354,7 +1354,7 @@ function ServicesStep({
       )}
 
       {oneTimeServices.length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 mb-6" data-testid="section-onetime-services">
+        <div className="bg-white rounded-lg border border-gray-200 mb-6 overflow-hidden" data-testid="section-onetime-services">
           <div className="p-4 pb-2 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
@@ -1395,7 +1395,7 @@ function ServicesStep({
           </div>
 
           <div className="px-4">
-            <div className="grid grid-cols-[1fr_120px_120px_100px_80px_30px] gap-2 py-2 border-b border-gray-100">
+            <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-2 border-b border-gray-100">
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Service</span>
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price</span>
               {priceInsightsEnabled && <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price insights</span>}
@@ -1539,8 +1539,8 @@ function ServicesStep({
 
 function ServiceRow({ service, onRemove, onDuplicate, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; onDuplicate: () => void; priceInsightsEnabled: boolean }) {
   return (
-    <div className="grid grid-cols-[1fr_120px_120px_100px_80px_30px] gap-2 py-3 items-center border-b border-gray-50" data-testid={`service-row-${service.id}`}>
-      <div className="flex items-center gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-3 items-center border-b border-gray-50" data-testid={`service-row-${service.id}`}>
+      <div className="flex items-center gap-1.5 min-w-0">
         <span className="text-sm text-gray-900 truncate" data-testid={`text-service-name-${service.id}`}>{service.name}</span>
         <Pencil className="w-3 h-3 text-gray-400 flex-shrink-0 cursor-pointer hover:text-gray-600" />
       </div>
