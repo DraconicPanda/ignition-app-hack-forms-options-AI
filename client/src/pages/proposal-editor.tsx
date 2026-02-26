@@ -19,10 +19,17 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusBadge } from "@/components/status-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import type { Proposal, LineItem } from "@shared/schema";
+import type { Proposal, LineItem, Client } from "@shared/schema";
 import {
   ArrowLeft,
   Plus,
@@ -119,11 +126,16 @@ export default function ProposalEditor() {
 
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [copied, setCopied] = useState(false);
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
   const { toast } = useToast();
 
   const { data: proposal, isLoading } = useQuery<Proposal>({
     queryKey: ["/api/proposals", proposalId],
     enabled: !!proposalId,
+  });
+
+  const { data: clientsList } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
   });
 
   const form = useForm<FormValues>({
@@ -145,8 +157,21 @@ export default function ProposalEditor() {
         notes: proposal.notes ?? "",
       });
       setLineItems((proposal.lineItems as LineItem[]) ?? []);
+      if (proposal.clientId) setSelectedClientId(proposal.clientId);
     }
   }, [proposal]);
+
+  const activeClients = (clientsList ?? []).filter((c) => c.status !== "inactive");
+
+  const handleClientSelect = (clientId: string) => {
+    setSelectedClientId(clientId);
+    if (clientId === "__manual__") return;
+    const client = activeClients.find((c) => c.id === clientId);
+    if (client) {
+      form.setValue("clientName", client.name, { shouldValidate: true });
+      form.setValue("clientEmail", client.email, { shouldValidate: true });
+    }
+  };
 
   const total = lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
 
@@ -191,13 +216,44 @@ export default function ProposalEditor() {
     },
   });
 
+  const createAndSendMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/proposals", data);
+      const created = await res.json();
+      await apiRequest("POST", `/api/proposals/${created.id}/send`);
+      return created;
+    },
+    onSuccess: (created: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/proposals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/metrics"] });
+      toast({ title: "Proposal sent!", description: "Client link is now active and invoice created." });
+      setLocation(`/proposals/${created.id}/edit`);
+    },
+    onError: () => {
+      toast({ title: "Failed to create & send proposal", variant: "destructive" });
+    },
+  });
+
+  const buildPayload = (values: FormValues) => {
+    const clientId = selectedClientId && selectedClientId !== "__manual__" ? selectedClientId : undefined;
+    return { ...values, clientId, lineItems, total };
+  };
+
   const onSubmit = (values: FormValues) => {
-    const payload = { ...values, lineItems, total };
+    const payload = buildPayload(values);
     if (isNew) {
       createMutation.mutate(payload);
     } else {
       updateMutation.mutate(payload);
     }
+  };
+
+  const onCreateAndSend = () => {
+    form.handleSubmit((values) => {
+      const payload = buildPayload(values);
+      createAndSendMutation.mutate(payload);
+    })();
   };
 
   const addLineItem = () => {
@@ -287,6 +343,18 @@ export default function ProposalEditor() {
               Send to Client
             </Button>
           )}
+          {isNew && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onCreateAndSend}
+              disabled={createAndSendMutation.isPending}
+              data-testid="button-create-and-send"
+            >
+              <Send className="w-4 h-4" />
+              Create & Send
+            </Button>
+          )}
           {!isReadOnly && (
             <Button
               size="sm"
@@ -328,6 +396,28 @@ export default function ProposalEditor() {
                   </FormItem>
                 )}
               />
+              {!isReadOnly && activeClients.length > 0 && (
+                <div>
+                  <label className="text-sm font-medium leading-none mb-2 block">Client</label>
+                  <Select
+                    value={selectedClientId}
+                    onValueChange={handleClientSelect}
+                    data-testid="select-client"
+                  >
+                    <SelectTrigger data-testid="select-client-trigger">
+                      <SelectValue placeholder="Select a client or enter manually" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__manual__">Enter manually</SelectItem>
+                      {activeClients.map((c) => (
+                        <SelectItem key={c.id} value={c.id} data-testid={`option-client-${c.id}`}>
+                          {c.name} ({c.email})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}

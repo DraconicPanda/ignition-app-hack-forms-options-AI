@@ -1,0 +1,64 @@
+import React, {useEffect, useState} from "react";
+import { useParams } from "react-router-dom";
+import { getProposal, acceptProposal, getClient } from "../api/mockApi";
+
+export default function ClientProposalView(){
+  const { id } = useParams();
+  const [proposal, setProposal] = useState(null);
+  const [client, setClient] = useState(null);
+
+  useEffect(()=>{
+    if(!id) return;
+    getProposal(id).then(setProposal);
+  },[id]);
+
+  useEffect(()=>{
+    if(proposal) getClient(proposal.clientId).then(setClient);
+  },[proposal]);
+
+  if(!proposal) return <div className="card">Loading proposal...</div>;
+
+  async function onAccept(){
+    await acceptProposal(proposal.id);
+    setProposal({...proposal, status: "accepted"});
+    alert("Thanks — proposal accepted (mock). An invoice was created.");
+  }
+
+  return (
+    <div>
+      <div className="card">
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+          <div>
+            <h2 style={{margin:'0 0 6px 0'}}>{proposal.title}</h2>
+            <div className="small">To: {client ? client.name : proposal.clientId}</div>
+          </div>
+          <div style={{textAlign:'right'}}>
+            <div style={{fontSize:20,fontWeight:700}}>${proposal.total}</div>
+            <div className="small">Status: {proposal.status}</div>
+          </div>
+        </div>
+
+        <div style={{marginTop:12}}>
+          <h4 style={{margin:'6px 0'}}>Services</h4>
+          {proposal.services.map(s=>(
+            <div key={s.id} style={{display:'flex',justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid #f1f5f9'}}>
+              <div>
+                <div style={{fontWeight:700}}>{s.name}</div>
+                <div className="small">{s.qty} × ${s.price}</div>
+              </div>
+              <div style={{alignSelf:'center'}}>${s.qty * s.price}</div>
+            </div>
+          ))}
+        </div>
+
+        {proposal.status !== "accepted" ? (
+          <div style={{marginTop:12}}>
+            <button className="btn" onClick={onAccept}>Accept proposal</button>
+          </div>
+        ) : (
+          <div style={{marginTop:12}} className="card small">This proposal was accepted. (Invoice created - mocked)</div>
+        )}
+      </div>
+    </div>
+  );
+}
