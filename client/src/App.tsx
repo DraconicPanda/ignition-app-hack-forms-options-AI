@@ -16,6 +16,7 @@ import Billing from "@/pages/billing";
 import Collections from "@/pages/collections";
 import Payouts from "@/pages/payouts";
 import Services from "@/pages/services";
+import ServiceEditor from "@/pages/service-editor";
 import Forms from "@/pages/forms";
 import ClientView from "@/pages/client-view";
 
@@ -32,6 +33,8 @@ function Router() {
       <Route path="/payments/collections" component={Collections} />
       <Route path="/payments/payouts" component={Payouts} />
       <Route path="/services" component={Services} />
+      <Route path="/services/new" component={ServiceEditor} />
+      <Route path="/services/:id" component={ServiceEditor} />
       <Route path="/forms" component={Forms} />
       <Route component={NotFound} />
     </Switch>
