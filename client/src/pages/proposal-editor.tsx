@@ -21,6 +21,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { SERVICES_DATA } from "@/data/services-data";
 import type { Proposal, Client } from "@shared/schema";
@@ -756,6 +761,267 @@ function GeneralStep({
   );
 }
 
+function OptionTabPopover({
+  option,
+  onUpdate,
+  onDuplicate,
+  onRemove,
+}: {
+  option: { name: string; description: string; recommended: boolean };
+  onUpdate: (updates: Partial<typeof option>) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <PopoverContent align="start" className="w-72 p-3" data-testid="popover-option-edit">
+      <Input
+        value={option.name}
+        onChange={(e) => onUpdate({ name: e.target.value })}
+        className="h-8 text-sm mb-2"
+        data-testid="input-option-name"
+      />
+      <textarea
+        value={option.description}
+        onChange={(e) => onUpdate({ description: e.target.value })}
+        className="w-full border border-gray-200 rounded-md p-2 text-sm h-16 resize-none mb-3"
+        data-testid="textarea-option-description"
+      />
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm text-gray-700 flex items-center gap-1.5">
+          <Star className="w-3.5 h-3.5 text-gray-500" />
+          Mark as recommended option
+        </span>
+        <Switch
+          checked={option.recommended}
+          onCheckedChange={(v) => onUpdate({ recommended: v })}
+          className="scale-75"
+          data-testid="switch-recommended-option"
+        />
+      </div>
+      <button
+        onClick={onDuplicate}
+        className="w-full text-left text-sm text-gray-600 py-1.5 hover:text-gray-900 flex items-center gap-1.5"
+        data-testid="button-duplicate-option"
+      >
+        <Copy className="w-3.5 h-3.5" />
+        Duplicate option
+      </button>
+      <button
+        onClick={onRemove}
+        className="w-full text-left text-sm text-red-500 py-1.5 hover:text-red-700 flex items-center gap-1.5"
+        data-testid="button-remove-option"
+      >
+        <X className="w-3.5 h-3.5" />
+        Remove option
+      </button>
+    </PopoverContent>
+  );
+}
+
+function BillingFrequencyPopover({
+  frequency,
+  interval,
+  onSave,
+}: {
+  frequency: string;
+  interval: number;
+  onSave: (freq: string, interval: number) => void;
+}) {
+  const [localFreq, setLocalFreq] = useState(frequency);
+  const [localInterval, setLocalInterval] = useState(interval);
+  return (
+    <PopoverContent align="start" className="w-80 p-4" data-testid="popover-billing-frequency">
+      <p className="text-sm font-semibold text-gray-900 mb-3">How often do you want to bill?</p>
+      <div className="flex gap-0 mb-4">
+        {["Recurring", "One time", "Deposit"].map((opt) => (
+          <button
+            key={opt}
+            onClick={() => setLocalFreq(opt.toLowerCase().replace(" ", "_"))}
+            className={`flex-1 px-3 py-2 text-sm font-medium border ${
+              localFreq === opt.toLowerCase().replace(" ", "_")
+                ? "bg-indigo-50 text-indigo-700 border-indigo-300 z-10"
+                : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+            } ${opt === "Recurring" ? "rounded-l-md" : opt === "Deposit" ? "rounded-r-md border-l-0" : "border-l-0"}`}
+            data-testid={`button-freq-${opt.toLowerCase().replace(" ", "-")}`}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+      {localFreq === "recurring" && (
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-sm text-gray-700">Bill every</span>
+          <Input
+            type="number"
+            min={1}
+            value={localInterval}
+            onChange={(e) => setLocalInterval(parseInt(e.target.value) || 1)}
+            className="w-14 h-8 text-center text-sm"
+            data-testid="input-bill-interval"
+          />
+          <Select defaultValue="months">
+            <SelectTrigger className="w-24 h-8 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="months">months</SelectItem>
+              <SelectItem value="weeks">weeks</SelectItem>
+              <SelectItem value="years">years</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="sm" className="text-sm h-8" data-testid="button-freq-cancel">Cancel</Button>
+        </PopoverTrigger>
+        <PopoverTrigger asChild>
+          <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm h-8" onClick={() => onSave(localFreq, localInterval)} data-testid="button-freq-save">Save</Button>
+        </PopoverTrigger>
+      </div>
+    </PopoverContent>
+  );
+}
+
+function BillingStartPopover({
+  billOn,
+  delay,
+  onSave,
+  showProposalEnd,
+}: {
+  billOn: string;
+  delay: number;
+  onSave: (billOn: string, delay: number) => void;
+  showProposalEnd?: boolean;
+}) {
+  const [localBillOn, setLocalBillOn] = useState(billOn);
+  const [localDelay, setLocalDelay] = useState(delay);
+  const [specificDate, setSpecificDate] = useState("");
+
+  const today = new Date();
+  const contractEnd = new Date(today);
+  contractEnd.setFullYear(contractEnd.getFullYear() + 1);
+
+  const tabs = showProposalEnd
+    ? ["Acceptance", "Proposal start", "Proposal end", "Specific date"]
+    : ["Acceptance", "Proposal start", "Specific date"];
+
+  return (
+    <PopoverContent align="start" className="w-80 p-4" data-testid="popover-billing-start">
+      <p className="text-sm font-semibold text-gray-900 mb-3">Bill on</p>
+      <div className="flex gap-0 mb-4">
+        {tabs.map((opt, i) => (
+          <button
+            key={opt}
+            onClick={() => setLocalBillOn(opt.toLowerCase().replace(/ /g, "_"))}
+            className={`flex-1 px-2 py-2 text-xs font-medium border ${
+              localBillOn === opt.toLowerCase().replace(/ /g, "_")
+                ? "bg-indigo-50 text-indigo-700 border-indigo-300 z-10"
+                : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+            } ${i === 0 ? "rounded-l-md" : i === tabs.length - 1 ? "rounded-r-md border-l-0" : "border-l-0"}`}
+            data-testid={`button-bill-${opt.toLowerCase().replace(/ /g, "-")}`}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+      {localBillOn === "specific_date" ? (
+        <div className="mb-4">
+          <Input
+            type="date"
+            value={specificDate}
+            onChange={(e) => setSpecificDate(e.target.value)}
+            className="h-8 text-sm mb-2"
+            data-testid="input-specific-date"
+          />
+          <p className="text-xs text-gray-500">
+            Minimum contract term of proposal:
+          </p>
+          <p className="text-xs text-gray-600 font-medium">
+            {today.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} - {contractEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+          </p>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-sm text-gray-700">With a delay of</span>
+          <Input
+            type="number"
+            min={0}
+            value={localDelay}
+            onChange={(e) => setLocalDelay(parseInt(e.target.value) || 0)}
+            className="w-14 h-8 text-center text-sm"
+            data-testid="input-bill-delay"
+          />
+          <Select defaultValue="months">
+            <SelectTrigger className="w-24 h-8 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="months">months</SelectItem>
+              <SelectItem value="weeks">weeks</SelectItem>
+              <SelectItem value="days">days</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="sm" className="text-sm h-8" data-testid="button-bill-start-cancel">Cancel</Button>
+        </PopoverTrigger>
+        <PopoverTrigger asChild>
+          <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm h-8" onClick={() => onSave(localBillOn, localDelay)} data-testid="button-bill-start-save">Save</Button>
+        </PopoverTrigger>
+      </div>
+    </PopoverContent>
+  );
+}
+
+function EndBillingPopover({
+  endType,
+  onSave,
+}: {
+  endType: string;
+  onSave: (endType: string) => void;
+}) {
+  const [localEndType, setLocalEndType] = useState(endType);
+  return (
+    <PopoverContent align="start" className="w-72 p-4" data-testid="popover-end-billing">
+      <p className="text-sm font-semibold text-gray-900 mb-3">End billing</p>
+      <div className="flex gap-0 mb-4">
+        {["No end", "After a number of times"].map((opt, i) => (
+          <button
+            key={opt}
+            onClick={() => setLocalEndType(opt.toLowerCase().replace(/ /g, "_"))}
+            className={`flex-1 px-3 py-2 text-sm font-medium border ${
+              localEndType === opt.toLowerCase().replace(/ /g, "_")
+                ? "bg-indigo-50 text-indigo-700 border-indigo-300 z-10"
+                : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+            } ${i === 0 ? "rounded-l-md" : "rounded-r-md border-l-0"}`}
+            data-testid={`button-end-${opt.toLowerCase().replace(/ /g, "-")}`}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="sm" className="text-sm h-8" data-testid="button-end-cancel">Cancel</Button>
+        </PopoverTrigger>
+        <PopoverTrigger asChild>
+          <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm h-8" onClick={() => onSave(localEndType)} data-testid="button-end-save">Save</Button>
+        </PopoverTrigger>
+      </div>
+    </PopoverContent>
+  );
+}
+
+interface ProposalOption {
+  id: string;
+  name: string;
+  description: string;
+  recommended: boolean;
+}
+
 function ServicesStep({
   services, showServiceDropdown, setShowServiceDropdown,
   showServiceTypeModal, setShowServiceTypeModal,
@@ -768,9 +1034,70 @@ function ServicesStep({
   monthlyTotal, oneTimeTotal, total,
 }: any) {
   const [serviceSearch, setServiceSearch] = useState("");
+  const [options, setOptions] = useState<ProposalOption[]>([
+    { id: "opt1", name: "Option 1", description: "Accounting", recommended: false },
+    { id: "opt2", name: "Option 2", description: "Accounting and tax", recommended: false },
+    { id: "opt3", name: "Option 3", description: "Accounting, tax and consulting", recommended: false },
+  ]);
+  const [activeOptionId, setActiveOptionId] = useState("opt1");
+  const [billingFreq, setBillingFreq] = useState("recurring");
+  const [billingInterval, setBillingInterval] = useState(1);
+  const [billingStart, setBillingStart] = useState("acceptance");
+  const [billingDelay, setBillingDelay] = useState(0);
+  const [endBilling, setEndBilling] = useState("no_end");
+  const [onetimeBillOn, setOnetimeBillOn] = useState("acceptance");
+  const [onetimeDelay, setOnetimeDelay] = useState(0);
+
   const filteredServices = SERVICES_DATA.filter((s) =>
     s.name.toLowerCase().includes(serviceSearch.toLowerCase())
   );
+
+  const updateOption = (id: string, updates: Partial<ProposalOption>) => {
+    setOptions((prev) => prev.map((o) => (o.id === id ? { ...o, ...updates } : o)));
+  };
+
+  const duplicateOption = (id: string) => {
+    const src = options.find((o) => o.id === id);
+    if (!src) return;
+    const newOpt: ProposalOption = {
+      id: `opt-${Date.now()}`,
+      name: `${src.name} (copy)`,
+      description: src.description,
+      recommended: false,
+    };
+    setOptions((prev) => [...prev, newOpt]);
+    setActiveOptionId(newOpt.id);
+  };
+
+  const removeOption = (id: string) => {
+    setOptions((prev) => prev.filter((o) => o.id !== id));
+    if (activeOptionId === id && options.length > 1) {
+      setActiveOptionId(options.find((o) => o.id !== id)!.id);
+    }
+  };
+
+  const addOption = () => {
+    const newOpt: ProposalOption = {
+      id: `opt-${Date.now()}`,
+      name: `Option ${options.length + 1}`,
+      description: "",
+      recommended: false,
+    };
+    setOptions((prev) => [...prev, newOpt]);
+    setActiveOptionId(newOpt.id);
+  };
+
+  const billingFreqLabel = billingFreq === "recurring"
+    ? `every ${billingInterval === 1 ? "" : billingInterval + " "}month${billingInterval > 1 ? "s" : ""}`
+    : billingFreq === "one_time" ? "one time" : "deposit";
+  const billingStartLabel = billingStart === "acceptance" ? "on acceptance"
+    : billingStart === "proposal_start" ? "on proposal start"
+    : billingStart === "specific_date" ? "on specific date" : "on acceptance";
+  const endBillingLabel = endBilling === "no_end" ? "No end" : "After a number of times";
+  const onetimeBillLabel = onetimeBillOn === "acceptance" ? "on acceptance"
+    : onetimeBillOn === "proposal_start" ? "on proposal start"
+    : onetimeBillOn === "proposal_end" ? "on proposal end"
+    : "on specific date";
 
   if (services.length === 0) {
     return (
@@ -863,11 +1190,42 @@ function ServicesStep({
         <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6" data-testid="section-proposal-options">
           <h2 className="text-base font-semibold text-gray-900 mb-1">Proposal options</h2>
           <p className="text-xs text-gray-500 mb-4">Create service packages, tiers, or pricing options for clients to choose from. <a href="#" className="text-indigo-600 hover:underline">Learn more</a></p>
-          <div className="flex items-center gap-4 border-b border-gray-200 pb-2">
-            <span className="text-sm font-medium text-gray-900 border-b-2 border-indigo-600 pb-2">Option 1</span>
-            <span className="text-sm text-gray-400 pb-2">Option 2</span>
-            <span className="text-sm text-gray-400 pb-2">Option 3</span>
-            <button className="text-sm text-gray-400 pb-2">+ Add option</button>
+          <div className="flex items-center gap-0 border-b border-gray-200">
+            {options.map((opt) => (
+              <Popover key={opt.id}>
+                <div className="flex items-center gap-0">
+                  <button
+                    onClick={() => setActiveOptionId(opt.id)}
+                    className={`text-sm font-medium px-3 pb-2 pt-1 transition-colors ${
+                      activeOptionId === opt.id
+                        ? "text-gray-900 border-b-2 border-indigo-600"
+                        : "text-gray-400 hover:text-gray-600"
+                    }`}
+                    data-testid={`tab-option-${opt.id}`}
+                  >
+                    {opt.name}
+                  </button>
+                  <PopoverTrigger asChild>
+                    <button className="text-gray-400 hover:text-gray-600 pb-2 px-0.5" data-testid={`button-option-menu-${opt.id}`}>
+                      <MoreVertical className="w-3.5 h-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                </div>
+                <OptionTabPopover
+                  option={opt}
+                  onUpdate={(updates) => updateOption(opt.id, updates)}
+                  onDuplicate={() => duplicateOption(opt.id)}
+                  onRemove={() => removeOption(opt.id)}
+                />
+              </Popover>
+            ))}
+            <button
+              onClick={addOption}
+              className="text-sm text-gray-400 hover:text-gray-600 px-3 pb-2"
+              data-testid="button-add-option"
+            >
+              + Add option
+            </button>
           </div>
         </div>
       )}
@@ -901,14 +1259,46 @@ function ServicesStep({
           <div className="p-4 pb-2 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
-                Services billed <span className="text-indigo-600 underline decoration-dotted cursor-pointer">every month</span>
-                <ChevronDown className="w-3 h-3 inline ml-1" />
+                Services billed{" "}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="text-indigo-600 underline decoration-dotted inline-flex items-center gap-0.5" data-testid="button-billing-freq">
+                      {billingFreqLabel} <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </PopoverTrigger>
+                  <BillingFrequencyPopover
+                    frequency={billingFreq}
+                    interval={billingInterval}
+                    onSave={(freq, interval) => { setBillingFreq(freq); setBillingInterval(interval); }}
+                  />
+                </Popover>
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                Billing starts <span className="text-indigo-600 underline decoration-dotted cursor-pointer">on acceptance</span>
-                <ChevronDown className="w-3 h-3 inline ml-1" />
-                {" "}and ends <span className="text-indigo-600 underline decoration-dotted cursor-pointer">No end</span>
-                <ChevronDown className="w-3 h-3 inline ml-1" />
+                Billing starts{" "}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="text-indigo-600 underline decoration-dotted inline-flex items-center gap-0.5" data-testid="button-billing-start">
+                      {billingStartLabel} <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </PopoverTrigger>
+                  <BillingStartPopover
+                    billOn={billingStart}
+                    delay={billingDelay}
+                    onSave={(b, d) => { setBillingStart(b); setBillingDelay(d); }}
+                  />
+                </Popover>
+                {" "}and ends{" "}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="text-indigo-600 underline decoration-dotted inline-flex items-center gap-0.5" data-testid="button-billing-end">
+                      {endBillingLabel} <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </PopoverTrigger>
+                  <EndBillingPopover
+                    endType={endBilling}
+                    onSave={(e) => setEndBilling(e)}
+                  />
+                </Popover>
               </p>
             </div>
             <button className="text-gray-400 hover:text-gray-600" data-testid="button-monthly-more">
@@ -959,12 +1349,35 @@ function ServicesStep({
           <div className="p-4 pb-2 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
-                Services billed <span className="text-indigo-600 underline decoration-dotted cursor-pointer">one time</span>
-                <ChevronDown className="w-3 h-3 inline ml-1" />
+                Services billed{" "}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="text-indigo-600 underline decoration-dotted inline-flex items-center gap-0.5" data-testid="button-onetime-freq">
+                      one time <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </PopoverTrigger>
+                  <BillingFrequencyPopover
+                    frequency="one_time"
+                    interval={1}
+                    onSave={() => {}}
+                  />
+                </Popover>
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                Bill <span className="text-indigo-600 underline decoration-dotted cursor-pointer">on acceptance</span>
-                <ChevronDown className="w-3 h-3 inline ml-1" />
+                Bill{" "}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="text-indigo-600 underline decoration-dotted inline-flex items-center gap-0.5" data-testid="button-onetime-bill">
+                      {onetimeBillLabel} <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </PopoverTrigger>
+                  <BillingStartPopover
+                    billOn={onetimeBillOn}
+                    delay={onetimeDelay}
+                    onSave={(b, d) => { setOnetimeBillOn(b); setOnetimeDelay(d); }}
+                    showProposalEnd
+                  />
+                </Popover>
               </p>
             </div>
             <button className="text-gray-400 hover:text-gray-600" data-testid="button-onetime-more">
