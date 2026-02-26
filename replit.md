@@ -13,9 +13,10 @@ A full-stack business management tool for freelancers and agencies. Built with R
 
 ## UI Components
 
-- **TopNav** — Top navigation bar with sidebar toggle, "New Proposal" shortcut button, and signed-in user display ("Alex PM")
-- **AppSidebar** — Left sidebar with navigation (Dashboard, Clients, Proposals, Invoices, Payments) and Integrations section (QuickBooks, Gusto)
-- **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Consistent status indicators across entities
+- **TopNav** — Minimal top bar with sidebar toggle
+- **AppSidebar** — Dark navy sidebar matching Ignition branding, with "Create new" green dropdown, main nav (Home, Deals, Proposals, Payments, Clients, Services, Forms), secondary nav (Apps, Settings, Help), "Refer & earn" button, and user info footer
+- **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Client statuses display as "Lead" (prospect/amber), "Active" (client/green), "Inactive" (gray) with rounded pill badges
+- **Clients page** — Table-based layout with filter tabs (All, Leads, Active, Inactive), search bar, result count, and action buttons (Create proposal, Request payment method, Archive)
 
 ## Architecture
 

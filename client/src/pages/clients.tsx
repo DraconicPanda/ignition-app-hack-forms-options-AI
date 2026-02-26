@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,12 +41,13 @@ import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import type { Client, ClientStatus } from "@shared/schema";
-import { Plus, Search, Users, MoreHorizontal, Pencil, Trash2, Mail, Phone } from "lucide-react";
+import { Plus, Search, Users, MoreVertical, Pencil, Trash2, Filter, FileText, CreditCard, Archive } from "lucide-react";
+import { Link } from "wouter";
 
 const STATUS_FILTERS: { label: string; value: ClientStatus | "all" }[] = [
   { label: "All", value: "all" },
-  { label: "Prospect", value: "prospect" },
-  { label: "Client", value: "client" },
+  { label: "Leads", value: "prospect" },
+  { label: "Active", value: "client" },
   { label: "Inactive", value: "inactive" },
 ];
 
@@ -117,44 +117,99 @@ export default function Clients() {
   });
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-5xl mx-auto w-full">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-clients-title">Clients</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{isLoading ? "Loading..." : `${clients?.length ?? 0} total clients`}</p>
-        </div>
-        <Button size="sm" onClick={openCreate} data-testid="button-new-client">
-          <Plus className="w-4 h-4" />
-          New Client
-        </Button>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          <Input placeholder="Search clients..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" data-testid="input-search-clients" />
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {STATUS_FILTERS.map((f) => (
-            <Button key={f.value} variant={statusFilter === f.value ? "secondary" : "ghost"} size="sm" onClick={() => setStatusFilter(f.value)} data-testid={`filter-client-${f.value}`} className="text-xs">
-              {f.label}
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
+        <h1 className="text-xl font-semibold tracking-tight" data-testid="text-clients-title">Clients</h1>
+        <div className="flex items-center gap-2">
+          <Link href="/proposals/new">
+            <Button variant="outline" size="sm" data-testid="button-export-clients">
+              Export
             </Button>
-          ))}
+          </Link>
+          <Button size="sm" onClick={openCreate} data-testid="button-new-client" className="bg-primary">
+            <Plus className="w-4 h-4" />
+            New client
+          </Button>
         </div>
       </div>
 
-      <Card>
+      <div className="border-b border-border">
+        <div className="px-6 pt-3">
+          <div className="flex items-center gap-1">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                onClick={() => setStatusFilter(f.value)}
+                className={`px-3 py-2 text-sm font-medium transition-colors relative ${
+                  statusFilter === f.value
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                data-testid={`filter-client-${f.value}`}
+              >
+                {f.label}
+                {statusFilter === f.value && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t" />
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Search..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-48 h-9"
+              data-testid="input-search-clients"
+            />
+          </div>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground">
+            <Filter className="w-3.5 h-3.5" />
+            Filters
+          </Button>
+          <span className="text-sm text-muted-foreground" data-testid="text-result-count">
+            {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/proposals/new">
+            <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-create-proposal-from-clients">
+              <FileText className="w-3.5 h-3.5" />
+              Create proposal
+            </Button>
+          </Link>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-request-payment">
+            <CreditCard className="w-3.5 h-3.5" />
+            Request payment method
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-archive">
+            <Archive className="w-3.5 h-3.5" />
+            Archive
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-auto">
         {isLoading ? (
-          <CardContent className="p-0 divide-y divide-border">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-4">
-                <div className="flex-1 min-w-0"><Skeleton className="h-4 w-40 mb-1.5" /><Skeleton className="h-3 w-32" /></div>
-                <Skeleton className="h-5 w-16 shrink-0" /><Skeleton className="h-4 w-24 shrink-0 hidden sm:block" /><Skeleton className="h-8 w-8 rounded-md shrink-0" />
+          <div className="divide-y divide-border">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="grid grid-cols-[1fr_100px_1fr_120px_auto] items-center gap-4 px-6 py-3.5">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-5 w-16" />
+                <div><Skeleton className="h-4 w-36 mb-1" /><Skeleton className="h-3 w-44" /></div>
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-4" />
               </div>
             ))}
-          </CardContent>
+          </div>
         ) : filtered.length === 0 ? (
-          <CardContent className="py-20 text-center">
+          <div className="py-20 text-center">
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 rounded-full bg-muted"><Users className="w-5 h-5 text-muted-foreground" /></div>
               <p className="text-sm font-medium">{search || statusFilter !== "all" ? "No clients match your filters" : "No clients yet"}</p>
@@ -163,45 +218,69 @@ export default function Clients() {
                 <Button size="sm" className="mt-1" onClick={openCreate} data-testid="button-create-first-client"><Plus className="w-4 h-4" />Add Client</Button>
               )}
             </div>
-          </CardContent>
+          </div>
         ) : (
-          <>
-            <div className="hidden sm:flex items-center gap-4 px-5 py-2.5 border-b border-border bg-muted/40">
-              <p className="flex-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">Client</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-20">Status</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-36">Contact</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-28">Added</p>
-              <div className="w-8" />
+          <div>
+            <div className="grid grid-cols-[1fr_100px_1fr_140px_auto] items-center gap-4 px-6 py-2.5 border-b border-border bg-muted/30">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Client</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Primary Contact</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activity</p>
+              <div className="w-6" />
             </div>
-            <CardContent className="p-0 divide-y divide-border">
+            <div className="divide-y divide-border">
               {filtered.map((client) => (
-                <div key={client.id} className="flex items-center gap-4 px-5 py-4 hover-elevate" data-testid={`row-client-${client.id}`}>
-                  <div className="flex-1 min-w-0">
+                <div
+                  key={client.id}
+                  role="button"
+                  tabIndex={0}
+                  className="grid grid-cols-[1fr_100px_1fr_140px_auto] items-center gap-4 px-6 py-3 hover:bg-muted/20 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid={`row-client-${client.id}`}
+                  onClick={() => openEdit(client)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEdit(client); } }}
+                >
+                  <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{client.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{client.company || client.email}</p>
                   </div>
-                  <div className="shrink-0 w-20"><ClientStatusBadge status={client.status} /></div>
-                  <div className="shrink-0 w-36 hidden sm:flex flex-col gap-0.5">
-                    <p className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="w-3 h-3" />{client.email}</p>
-                    {client.phone && <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="w-3 h-3" />{client.phone}</p>}
+                  <div>
+                    <ClientStatusBadge status={client.status} />
                   </div>
-                  <p className="text-xs text-muted-foreground shrink-0 w-28 hidden sm:block">{formatDate(client.createdAt)}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm truncate">{client.company || client.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{client.email}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Created</p>
+                    <p className="text-xs text-muted-foreground">{formatDate(client.createdAt)}</p>
+                  </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="shrink-0" data-testid={`menu-client-${client.id}`}><MoreHorizontal className="w-4 h-4" /></Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                        data-testid={`menu-client-${client.id}`}
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
-                      <DropdownMenuItem onClick={() => openEdit(client)} data-testid={`action-edit-client-${client.id}`}><Pencil className="w-3.5 h-3.5 mr-2" />Edit</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openEdit(client)} data-testid={`action-edit-client-${client.id}`}>
+                        <Pencil className="w-3.5 h-3.5 mr-2" />Edit
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeleteId(client.id)} data-testid={`action-delete-client-${client.id}`}><Trash2 className="w-3.5 h-3.5 mr-2" />Delete</DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeleteId(client.id)} data-testid={`action-delete-client-${client.id}`}>
+                        <Trash2 className="w-3.5 h-3.5 mr-2" />Delete
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
               ))}
-            </CardContent>
-          </>
+            </div>
+          </div>
         )}
-      </Card>
+      </div>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) closeDialog(); }}>
         <DialogContent className="sm:max-w-md">
@@ -220,8 +299,8 @@ export default function Clients() {
               <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as ClientStatus })}>
                 <SelectTrigger data-testid="select-client-status"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="prospect">Prospect</SelectItem>
-                  <SelectItem value="client">Client</SelectItem>
+                  <SelectItem value="prospect">Lead</SelectItem>
+                  <SelectItem value="client">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
