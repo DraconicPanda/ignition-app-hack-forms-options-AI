@@ -1117,13 +1117,17 @@ Here is the full services catalog (format: id|name|price|priceType|billingMode):
 ${catalogSummary}
 
 Please do the following:
-1. RECOMMEND: Suggest 2-4 additional services from the catalog that would complement Option 1. These will be added to Option 1.
+1. OPTION 1: Give Option 1 a descriptive name and short description based on its current services (e.g. "Core Accounting & Compliance"). Also suggest 2-4 additional services from the catalog that complement it.
 2. OPTION 2: Create a mid-tier package. Pick services from the catalog that make sense as a step-up from Option 1. Include 3-6 services with a good name and description.
 3. OPTION 3: Create a premium/comprehensive package. Pick services from the catalog for a top-tier offering. Include 4-8 services with a good name and description.
 
 Respond in this exact JSON format (no markdown, no code fences):
 {
-  "recommendations": [{"serviceId": "catalog_id_here"}],
+  "option1": {
+    "name": "Descriptive name for Option 1",
+    "description": "Short description",
+    "recommendations": [{"serviceId": "catalog_id_here"}]
+  },
   "option2": {
     "name": "Option 2 name",
     "description": "Short description",
@@ -1158,7 +1162,30 @@ Only use service IDs from the catalog. Return valid JSON only.`;
         };
       };
 
-      if (parsed.recommendations?.length > 0) {
+      if (parsed.option1) {
+        if (parsed.option1.name) {
+          setOptions((prev) =>
+            prev.map((o) =>
+              o.id === "opt1"
+                ? { ...o, name: parsed.option1.name, description: parsed.option1.description || o.description }
+                : o
+            )
+          );
+        }
+        const recs = parsed.option1.recommendations || parsed.recommendations || [];
+        if (recs.length > 0) {
+          const newServices = recs
+            .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+            .filter(Boolean) as ProposalService[];
+
+          if (newServices.length > 0) {
+            setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+              ...prev,
+              opt1: [...(prev["opt1"] || []), ...newServices],
+            }));
+          }
+        }
+      } else if (parsed.recommendations?.length > 0) {
         const newServices = parsed.recommendations
           .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
           .filter(Boolean) as ProposalService[];
