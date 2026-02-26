@@ -65,6 +65,8 @@ import {
   Eye,
   Copy,
   Paperclip,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 
 const STEPS = [
@@ -466,6 +468,8 @@ export default function ProposalEditor() {
             setPriceInsightsEnabled={setPriceInsightsEnabled}
             taxRatesEnabled={taxRatesEnabled}
             setTaxRatesEnabled={setTaxRatesEnabled}
+            proposalName={proposalName}
+            clientName={clientsList?.find((c: Client) => c.id === selectedClientId)?.name || ""}
           />
         )}
         {currentStep === 3 && (
@@ -949,9 +953,11 @@ function ServicesStep({
   showProposalOptions, setShowProposalOptions,
   priceInsightsEnabled, setPriceInsightsEnabled,
   taxRatesEnabled, setTaxRatesEnabled,
+  proposalName, clientName,
 }: any) {
   const [serviceSearch, setServiceSearch] = useState("");
   const [addServiceContext, setAddServiceContext] = useState<"monthly" | "one_time" | "other">("monthly");
+  const [aiSuggesting, setAiSuggesting] = useState(false);
   const [options, setOptions] = useState<ProposalOption[]>([
     { id: "opt1", name: "Option 1", description: "Accounting", recommended: false },
     { id: "opt2", name: "Option 2", description: "Accounting and tax", recommended: false },
@@ -1096,6 +1102,121 @@ function ServicesStep({
     setActiveOptionId(newId);
   };
 
+  const aiSuggestServices = async () => {
+    setAiSuggesting(true);
+    try {
+      const opt1Services = optionServicesMap["opt1"] || [];
+      const catalogSummary = SERVICES_DATA.map((s) => `${s.id}|${s.name}|${s.price}|${s.priceType}|${s.billingMode}`).join("\n");
+      const opt1Summary = opt1Services.map((s) => `${s.name} ($${s.price})`).join(", ") || "No services yet";
+
+      const prompt = `You are a business proposal assistant. A proposal called "${proposalName || "Untitled"}" is being created${clientName ? ` for client "${clientName}"` : ""}.
+
+Option 1 currently has these services: ${opt1Summary}
+
+Here is the full services catalog (format: id|name|price|priceType|billingMode):
+${catalogSummary}
+
+Please do the following:
+1. RECOMMEND: Suggest 2-4 additional services from the catalog that would complement Option 1. These will be added to Option 1.
+2. OPTION 2: Create a mid-tier package. Pick services from the catalog that make sense as a step-up from Option 1. Include 3-6 services with a good name and description.
+3. OPTION 3: Create a premium/comprehensive package. Pick services from the catalog for a top-tier offering. Include 4-8 services with a good name and description.
+
+Respond in this exact JSON format (no markdown, no code fences):
+{
+  "recommendations": [{"serviceId": "catalog_id_here"}],
+  "option2": {
+    "name": "Option 2 name",
+    "description": "Short description",
+    "services": [{"serviceId": "catalog_id_here"}]
+  },
+  "option3": {
+    "name": "Option 3 name",
+    "description": "Short description",
+    "services": [{"serviceId": "catalog_id_here"}]
+  }
+}
+
+Only use service IDs from the catalog. Return valid JSON only.`;
+
+      const res = await apiRequest("POST", "/api/gemini/generate", { prompt, model: "gemini-2.5-flash" });
+      const data = await res.json();
+      const text = (data.text || "").replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
+      const parsed = JSON.parse(text);
+
+      const makeServiceFromCatalog = (serviceId: string, freq: string): ProposalService | null => {
+        const svc = SERVICES_DATA.find((s) => s.id === serviceId);
+        if (!svc) return null;
+        return {
+          id: `${svc.id}-ai-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: svc.name,
+          priceType: svc.priceType,
+          price: svc.price,
+          quantity: 1,
+          billingMode: svc.billingMode,
+          billingFrequency: freq,
+          optional: false,
+        };
+      };
+
+      if (parsed.recommendations?.length > 0) {
+        const newServices = parsed.recommendations
+          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .filter(Boolean) as ProposalService[];
+
+        if (newServices.length > 0) {
+          setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+            ...prev,
+            opt1: [...(prev["opt1"] || []), ...newServices],
+          }));
+        }
+      }
+
+      if (parsed.option2?.services?.length > 0) {
+        const opt2Services = parsed.option2.services
+          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .filter(Boolean) as ProposalService[];
+
+        setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+          ...prev,
+          opt2: opt2Services,
+        }));
+        setOptions((prev) =>
+          prev.map((o) =>
+            o.id === "opt2"
+              ? { ...o, name: parsed.option2.name || "Option 2", description: parsed.option2.description || o.description }
+              : o
+          )
+        );
+      }
+
+      if (parsed.option3?.services?.length > 0) {
+        const opt3Services = parsed.option3.services
+          .map((r: { serviceId: string }) => makeServiceFromCatalog(r.serviceId, "monthly"))
+          .filter(Boolean) as ProposalService[];
+
+        setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+          ...prev,
+          opt3: opt3Services,
+        }));
+        setOptions((prev) =>
+          prev.map((o) =>
+            o.id === "opt3"
+              ? { ...o, name: parsed.option3.name || "Option 3", description: parsed.option3.description || o.description }
+              : o
+          )
+        );
+      }
+
+      if (!showProposalOptions) {
+        setShowProposalOptions(true);
+      }
+    } catch (e) {
+      console.error("AI suggestion failed:", e);
+    } finally {
+      setAiSuggesting(false);
+    }
+  };
+
   const monthlyServices = activeServices.filter((s) => s.billingFrequency === "monthly");
   const oneTimeServices = activeServices.filter((s) => s.billingFrequency === "one_time");
   const otherServices = activeServices.filter((s) => s.billingFrequency !== "monthly" && s.billingFrequency !== "one_time");
@@ -1196,6 +1317,17 @@ function ServicesStep({
                   <Plus className="w-3.5 h-3.5 mr-1" />
                   Add service
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={aiSuggestServices}
+                  disabled={aiSuggesting}
+                  data-testid="button-ai-suggest-empty"
+                >
+                  {aiSuggesting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
+                  {aiSuggesting ? "AI is thinking..." : "AI Suggest"}
+                </Button>
               </div>
               {showServiceDropdown && (
                 <div className="mt-3 border border-gray-200 rounded-lg bg-white shadow-lg w-full max-w-md" data-testid="dropdown-services">
@@ -1242,7 +1374,19 @@ function ServicesStep({
 
       {activeServices.length > 0 && (
         <>
-          <div className="flex items-center justify-end gap-4 mb-4">
+          <div className="flex items-center justify-between mb-4">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs"
+              onClick={aiSuggestServices}
+              disabled={aiSuggesting}
+              data-testid="button-ai-suggest"
+            >
+              {aiSuggesting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
+              {aiSuggesting ? "AI is thinking..." : "AI Suggest Services"}
+            </Button>
+            <div className="flex items-center gap-4">
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <span>Price insights</span>
           <Switch
@@ -1260,6 +1404,7 @@ function ServicesStep({
             data-testid="switch-tax-rates"
           />
         </div>
+            </div>
       </div>
 
       <button className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4 flex items-center gap-1 hover:text-gray-700" data-testid="button-add-project">
@@ -1526,7 +1671,7 @@ function ServicesStep({
           </div>
         </div>
       )}
-        </>
+      </>
       )}
 
       <Dialog open={showServiceTypeModal} onOpenChange={setShowServiceTypeModal}>
