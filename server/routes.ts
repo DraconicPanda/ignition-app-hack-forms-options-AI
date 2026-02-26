@@ -1,37 +1,76 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProposalSchema, updateProposalSchema } from "@shared/schema";
+import { insertProposalSchema, updateProposalSchema, insertClientSchema, updateClientSchema, insertInvoiceSchema, updateInvoiceSchema, insertPaymentSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.get("/api/proposals", async (_req, res) => {
+
+  // ── Clients ──
+  app.get("/api/clients", async (_req, res) => {
+    try { res.json(await storage.getClients()); }
+    catch { res.status(500).json({ message: "Failed to fetch clients" }); }
+  });
+
+  app.get("/api/clients/:id", async (req, res) => {
     try {
-      const proposals = await storage.getProposals();
-      res.json(proposals);
+      const c = await storage.getClient(req.params.id);
+      if (!c) return res.status(404).json({ message: "Client not found" });
+      res.json(c);
+    } catch { res.status(500).json({ message: "Failed to fetch client" }); }
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    try {
+      const data = insertClientSchema.parse(req.body);
+      res.status(201).json(await storage.createClient(data));
     } catch (e) {
-      res.status(500).json({ message: "Failed to fetch proposals" });
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      res.status(500).json({ message: "Failed to create client" });
     }
+  });
+
+  app.patch("/api/clients/:id", async (req, res) => {
+    try {
+      const data = updateClientSchema.parse(req.body);
+      const c = await storage.updateClient(req.params.id, data);
+      if (!c) return res.status(404).json({ message: "Client not found" });
+      res.json(c);
+    } catch (e) {
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      res.status(500).json({ message: "Failed to update client" });
+    }
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    try {
+      const ok = await storage.deleteClient(req.params.id);
+      if (!ok) return res.status(404).json({ message: "Client not found" });
+      res.json({ message: "Deleted" });
+    } catch { res.status(500).json({ message: "Failed to delete client" }); }
+  });
+
+  // ── Proposals ──
+  app.get("/api/proposals", async (_req, res) => {
+    try { res.json(await storage.getProposals()); }
+    catch { res.status(500).json({ message: "Failed to fetch proposals" }); }
   });
 
   app.get("/api/proposals/:id", async (req, res) => {
     try {
-      const proposal = await storage.getProposal(req.params.id);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
-    } catch (e) {
-      res.status(500).json({ message: "Failed to fetch proposal" });
-    }
+      const p = await storage.getProposal(req.params.id);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
+    } catch { res.status(500).json({ message: "Failed to fetch proposal" }); }
   });
 
   app.post("/api/proposals", async (req, res) => {
     try {
       const data = insertProposalSchema.parse(req.body);
-      const proposal = await storage.createProposal(data);
-      res.status(201).json(proposal);
+      res.status(201).json(await storage.createProposal(data));
     } catch (e) {
       if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
       res.status(500).json({ message: "Failed to create proposal" });
@@ -41,9 +80,9 @@ export async function registerRoutes(
   app.patch("/api/proposals/:id", async (req, res) => {
     try {
       const data = updateProposalSchema.parse(req.body);
-      const proposal = await storage.updateProposal(req.params.id, data);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
+      const p = await storage.updateProposal(req.params.id, data);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
     } catch (e) {
       if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
       res.status(500).json({ message: "Failed to update proposal" });
@@ -55,72 +94,138 @@ export async function registerRoutes(
       const ok = await storage.deleteProposal(req.params.id);
       if (!ok) return res.status(404).json({ message: "Proposal not found" });
       res.json({ message: "Deleted" });
-    } catch (e) {
-      res.status(500).json({ message: "Failed to delete proposal" });
-    }
+    } catch { res.status(500).json({ message: "Failed to delete proposal" }); }
   });
 
   app.post("/api/proposals/:id/send", async (req, res) => {
     try {
-      const proposal = await storage.sendProposal(req.params.id);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
-    } catch (e) {
-      res.status(500).json({ message: "Failed to send proposal" });
-    }
+      const p = await storage.sendProposal(req.params.id);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
+    } catch { res.status(500).json({ message: "Failed to send proposal" }); }
   });
 
+  // ── Client-facing ──
   app.get("/api/client/:token", async (req, res) => {
     try {
-      const proposal = await storage.getProposalByToken(req.params.token);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
-    } catch (e) {
-      res.status(500).json({ message: "Failed to fetch proposal" });
-    }
+      const p = await storage.getProposalByToken(req.params.token);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
+    } catch { res.status(500).json({ message: "Failed to fetch proposal" }); }
   });
 
   app.post("/api/client/:token/accept", async (req, res) => {
     try {
-      const proposal = await storage.acceptProposal(req.params.token);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
-    } catch (e) {
-      res.status(500).json({ message: "Failed to accept proposal" });
-    }
+      const p = await storage.acceptProposal(req.params.token);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
+    } catch { res.status(500).json({ message: "Failed to accept proposal" }); }
   });
 
   app.post("/api/client/:token/decline", async (req, res) => {
     try {
-      const proposal = await storage.declineProposal(req.params.token);
-      if (!proposal) return res.status(404).json({ message: "Proposal not found" });
-      res.json(proposal);
+      const p = await storage.declineProposal(req.params.token);
+      if (!p) return res.status(404).json({ message: "Proposal not found" });
+      res.json(p);
+    } catch { res.status(500).json({ message: "Failed to decline proposal" }); }
+  });
+
+  // ── Invoices ──
+  app.get("/api/invoices", async (_req, res) => {
+    try { res.json(await storage.getInvoices()); }
+    catch { res.status(500).json({ message: "Failed to fetch invoices" }); }
+  });
+
+  app.get("/api/invoices/:id", async (req, res) => {
+    try {
+      const inv = await storage.getInvoice(req.params.id);
+      if (!inv) return res.status(404).json({ message: "Invoice not found" });
+      res.json(inv);
+    } catch { res.status(500).json({ message: "Failed to fetch invoice" }); }
+  });
+
+  app.post("/api/invoices", async (req, res) => {
+    try {
+      const data = insertInvoiceSchema.parse(req.body);
+      res.status(201).json(await storage.createInvoice(data));
     } catch (e) {
-      res.status(500).json({ message: "Failed to decline proposal" });
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      res.status(500).json({ message: "Failed to create invoice" });
     }
   });
 
+  app.patch("/api/invoices/:id", async (req, res) => {
+    try {
+      const data = updateInvoiceSchema.parse(req.body);
+      const inv = await storage.updateInvoice(req.params.id, data);
+      if (!inv) return res.status(404).json({ message: "Invoice not found" });
+      res.json(inv);
+    } catch (e) {
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      res.status(500).json({ message: "Failed to update invoice" });
+    }
+  });
+
+  app.delete("/api/invoices/:id", async (req, res) => {
+    try {
+      const ok = await storage.deleteInvoice(req.params.id);
+      if (!ok) return res.status(404).json({ message: "Invoice not found" });
+      res.json({ message: "Deleted" });
+    } catch { res.status(500).json({ message: "Failed to delete invoice" }); }
+  });
+
+  // ── Payments ──
+  app.get("/api/payments", async (_req, res) => {
+    try { res.json(await storage.getPayments()); }
+    catch { res.status(500).json({ message: "Failed to fetch payments" }); }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const data = insertPaymentSchema.parse(req.body);
+      const invoice = await storage.getInvoice(data.invoiceId);
+      if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+      const payment = await storage.createPayment(data);
+      const updated = await storage.markInvoicePaid(data.invoiceId, payment.id);
+      if (!updated) return res.status(500).json({ message: "Failed to mark invoice as paid" });
+      res.status(201).json(payment);
+    } catch (e) {
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      res.status(500).json({ message: "Failed to record payment" });
+    }
+  });
+
+  // ── Dashboard ──
   app.get("/api/dashboard/metrics", async (_req, res) => {
     try {
       const proposals = await storage.getProposals();
-      const total = proposals.length;
+      const invoices = await storage.getInvoices();
+      const payments = await storage.getPayments();
+      const clients = await storage.getClients();
+
+      const totalProposals = proposals.length;
       const sent = proposals.filter((p) => p.status === "sent").length;
       const accepted = proposals.filter((p) => p.status === "accepted").length;
       const declined = proposals.filter((p) => p.status === "declined").length;
       const draft = proposals.filter((p) => p.status === "draft").length;
-      const revenue = proposals
-        .filter((p) => p.status === "accepted")
-        .reduce((sum, p) => sum + (p.total ?? 0), 0);
-      const pending = proposals
-        .filter((p) => p.status === "sent")
-        .reduce((sum, p) => sum + (p.total ?? 0), 0);
-      const acceptanceRate = sent + accepted + declined > 0
-        ? Math.round((accepted / (sent + accepted + declined)) * 100)
-        : 0;
-      res.json({ total, sent, accepted, declined, draft, revenue, pending, acceptanceRate });
-    } catch (e) {
-      res.status(500).json({ message: "Failed to load metrics" });
-    }
+      const revenue = proposals.filter((p) => p.status === "accepted").reduce((sum, p) => sum + (p.total ?? 0), 0);
+      const pending = proposals.filter((p) => p.status === "sent").reduce((sum, p) => sum + (p.total ?? 0), 0);
+      const acceptanceRate = sent + accepted + declined > 0 ? Math.round((accepted / (sent + accepted + declined)) * 100) : 0;
+
+      const totalInvoices = invoices.length;
+      const unpaidInvoices = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue").length;
+      const overdueInvoices = invoices.filter((i) => i.status === "overdue").length;
+      const outstandingAmount = invoices.filter((i) => i.status === "unpaid" || i.status === "overdue").reduce((sum, i) => sum + i.amount, 0);
+      const collectedAmount = payments.reduce((sum, p) => sum + p.amount, 0);
+      const totalClients = clients.length;
+      const activeClients = clients.filter((c) => c.status === "client").length;
+
+      res.json({
+        total: totalProposals, sent, accepted, declined, draft, revenue, pending, acceptanceRate,
+        totalInvoices, unpaidInvoices, overdueInvoices, outstandingAmount, collectedAmount,
+        totalClients, activeClients,
+      });
+    } catch { res.status(500).json({ message: "Failed to load metrics" }); }
   });
 
   return httpServer;

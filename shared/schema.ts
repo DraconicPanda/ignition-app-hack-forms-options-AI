@@ -17,6 +17,31 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
+export const clients = pgTable("clients", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  company: text("company").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  status: text("status").notNull().default("prospect"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertClientSchema = createInsertSchema(clients).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  status: z.enum(["prospect", "client", "inactive"]).default("prospect"),
+});
+
+export const updateClientSchema = insertClientSchema.partial();
+
+export type InsertClient = z.infer<typeof insertClientSchema>;
+export type UpdateClient = z.infer<typeof updateClientSchema>;
+export type Client = typeof clients.$inferSelect;
+export type ClientStatus = "prospect" | "client" | "inactive";
+
 export const lineItemSchema = z.object({
   id: z.string(),
   description: z.string(),
@@ -30,6 +55,7 @@ export type LineItem = z.infer<typeof lineItemSchema>;
 export const proposals = pgTable("proposals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   title: text("title").notNull(),
+  clientId: varchar("client_id"),
   clientName: text("client_name").notNull(),
   clientEmail: text("client_email").notNull(),
   status: text("status").notNull().default("draft"),
@@ -51,6 +77,7 @@ export const insertProposalSchema = createInsertSchema(proposals).omit({
 }).extend({
   lineItems: z.array(lineItemSchema).default([]),
   status: z.enum(["draft", "sent", "accepted", "declined"]).default("draft"),
+  clientId: z.string().optional().nullable(),
 });
 
 export const updateProposalSchema = insertProposalSchema.partial();
@@ -58,5 +85,59 @@ export const updateProposalSchema = insertProposalSchema.partial();
 export type InsertProposal = z.infer<typeof insertProposalSchema>;
 export type UpdateProposal = z.infer<typeof updateProposalSchema>;
 export type Proposal = typeof proposals.$inferSelect & { lineItems: LineItem[] };
-
 export type ProposalStatus = "draft" | "sent" | "accepted" | "declined";
+
+export const invoices = pgTable("invoices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  proposalId: varchar("proposal_id"),
+  clientId: varchar("client_id"),
+  clientName: text("client_name").notNull(),
+  clientEmail: text("client_email").notNull(),
+  amount: integer("amount").notNull(),
+  status: text("status").notNull().default("unpaid"),
+  dueDate: text("due_date").notNull(),
+  paidAt: timestamp("paid_at"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInvoiceSchema = createInsertSchema(invoices).omit({
+  id: true,
+  createdAt: true,
+  paidAt: true,
+}).extend({
+  status: z.enum(["unpaid", "paid", "overdue", "void"]).default("unpaid"),
+  proposalId: z.string().optional().nullable(),
+  clientId: z.string().optional().nullable(),
+});
+
+export const updateInvoiceSchema = insertInvoiceSchema.partial();
+
+export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
+export type UpdateInvoice = z.infer<typeof updateInvoiceSchema>;
+export type Invoice = typeof invoices.$inferSelect;
+export type InvoiceStatus = "unpaid" | "paid" | "overdue" | "void";
+
+export const payments = pgTable("payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invoiceId: varchar("invoice_id").notNull(),
+  clientId: varchar("client_id"),
+  clientName: text("client_name").notNull(),
+  amount: integer("amount").notNull(),
+  method: text("method").notNull().default("bank_transfer"),
+  reference: text("reference").notNull().default(""),
+  paidAt: timestamp("paid_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  method: z.enum(["bank_transfer", "credit_card", "check", "cash", "other"]).default("bank_transfer"),
+  clientId: z.string().optional().nullable(),
+});
+
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type Payment = typeof payments.$inferSelect;
+export type PaymentMethod = "bank_transfer" | "credit_card" | "check" | "cash" | "other";

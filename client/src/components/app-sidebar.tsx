@@ -11,12 +11,15 @@ import {
   SidebarMenuItem,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, FileText, Plus, Zap } from "lucide-react";
+import { LayoutDashboard, FileText, Users, Receipt, Banknote, Plus, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Clients", url: "/clients", icon: Users },
   { title: "Proposals", url: "/proposals", icon: FileText },
+  { title: "Invoices", url: "/invoices", icon: Receipt },
+  { title: "Payments", url: "/payments", icon: Banknote },
 ];
 
 export function AppSidebar() {

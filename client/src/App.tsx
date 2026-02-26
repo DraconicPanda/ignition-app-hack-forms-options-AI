@@ -7,17 +7,23 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
+import Clients from "@/pages/clients";
 import Proposals from "@/pages/proposals";
 import ProposalEditor from "@/pages/proposal-editor";
+import Invoices from "@/pages/invoices";
+import Payments from "@/pages/payments";
 import ClientView from "@/pages/client-view";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/clients" component={Clients} />
       <Route path="/proposals" component={Proposals} />
       <Route path="/proposals/new" component={ProposalEditor} />
       <Route path="/proposals/:id/edit" component={ProposalEditor} />
+      <Route path="/invoices" component={Invoices} />
+      <Route path="/payments" component={Payments} />
       <Route component={NotFound} />
     </Switch>
   );
