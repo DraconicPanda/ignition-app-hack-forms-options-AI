@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,21 +30,33 @@ import {
   Plus,
   Search,
   FileText,
-  MoreHorizontal,
+  MoreVertical,
   Pencil,
   Trash2,
   Send,
   Eye,
   Filter,
+  Download,
+  Upload,
+  RefreshCw,
 } from "lucide-react";
 
-const STATUS_FILTERS: { label: string; value: ProposalStatus | "all" }[] = [
+const STATUS_FILTERS: { label: string; value: ProposalStatus | "all"; countKey?: string }[] = [
   { label: "All", value: "all" },
   { label: "Draft", value: "draft" },
-  { label: "Sent", value: "sent" },
+  { label: "Awaiting acceptance", value: "sent" },
+  { label: "Lost", value: "declined" },
   { label: "Accepted", value: "accepted" },
-  { label: "Declined", value: "declined" },
 ];
+
+function statusDisplay(status: string): string {
+  switch (status) {
+    case "sent": return "Awaiting acceptance";
+    case "accepted": return "Completed";
+    case "declined": return "Lost";
+    default: return status.charAt(0).toUpperCase() + status.slice(1);
+  }
+}
 
 export default function Proposals() {
   const [search, setSearch] = useState("");
@@ -92,70 +103,127 @@ export default function Proposals() {
     return matchStatus && matchSearch;
   });
 
+  const counts = {
+    all: (proposals ?? []).length,
+    draft: (proposals ?? []).filter((p) => p.status === "draft").length,
+    sent: (proposals ?? []).filter((p) => p.status === "sent").length,
+    declined: (proposals ?? []).filter((p) => p.status === "declined").length,
+    accepted: (proposals ?? []).filter((p) => p.status === "accepted").length,
+  };
+
+  const totalValue = filtered.reduce((s, p) => s + p.total, 0);
+
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-5xl mx-auto w-full">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-proposals-title">
-            Proposals
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {isLoading ? "Loading..." : `${proposals?.length ?? 0} total proposals`}
-          </p>
-        </div>
-        <Link href="/proposals/new">
-          <Button size="sm" data-testid="button-new-proposal">
-            <Plus className="w-4 h-4" />
-            New Proposal
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
+        <h1 className="text-xl font-semibold tracking-tight" data-testid="text-proposals-title">
+          Proposals
+        </h1>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-export-proposals">
+            <Download className="w-3.5 h-3.5" />
+            Export
           </Button>
-        </Link>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Search proposals..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-            data-testid="input-search-proposals"
-          />
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {STATUS_FILTERS.map((f) => (
-            <Button
-              key={f.value}
-              variant={statusFilter === f.value ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setStatusFilter(f.value)}
-              data-testid={`filter-${f.value}`}
-              className="text-xs"
-            >
-              {f.label}
+          <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-import-proposals">
+            <Upload className="w-3.5 h-3.5" />
+            Import
+          </Button>
+          <Link href="/proposals/new">
+            <Button size="sm" data-testid="button-new-proposal">
+              <Plus className="w-4 h-4" />
+              New proposal
             </Button>
-          ))}
+          </Link>
         </div>
       </div>
 
-      <Card>
+      <div className="border-b border-border">
+        <div className="px-6 pt-3">
+          <div className="flex items-center gap-1">
+            {STATUS_FILTERS.map((f) => {
+              const count = counts[f.value as keyof typeof counts] ?? 0;
+              return (
+                <button
+                  key={f.value}
+                  onClick={() => setStatusFilter(f.value)}
+                  className={`px-3 py-2 text-sm font-medium transition-colors relative whitespace-nowrap ${
+                    statusFilter === f.value
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  data-testid={`filter-${f.value}`}
+                >
+                  {f.label} {count > 0 && <span className="text-muted-foreground ml-0.5">{count}</span>}
+                  {statusFilter === f.value && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Search..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-48 h-9"
+              data-testid="input-search-proposals"
+            />
+          </div>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground">
+            <Filter className="w-3.5 h-3.5" />
+            Filters
+          </Button>
+          <span className="text-sm text-muted-foreground" data-testid="text-proposal-count">
+            {filtered.length} results · {formatCurrency(totalValue)}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-send-bulk">
+            <Send className="w-3.5 h-3.5" />
+            Send
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5 text-muted-foreground" data-testid="button-renew">
+            <RefreshCw className="w-3.5 h-3.5" />
+            Renew
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="text-muted-foreground" data-testid="button-more-actions">
+                More actions
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuItem>Archive</DropdownMenuItem>
+              <DropdownMenuItem>Duplicate</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-auto">
         {isLoading ? (
-          <CardContent className="p-0 divide-y divide-border">
+          <div className="divide-y divide-border">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-4">
-                <div className="flex-1 min-w-0">
-                  <Skeleton className="h-4 w-56 mb-1.5" />
-                  <Skeleton className="h-3 w-36" />
-                </div>
-                <Skeleton className="h-5 w-16 shrink-0" />
-                <Skeleton className="h-4 w-20 shrink-0" />
-                <Skeleton className="h-4 w-24 shrink-0 hidden sm:block" />
-                <Skeleton className="h-8 w-8 rounded-md shrink-0" />
+              <div key={i} className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3.5">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-16" />
               </div>
             ))}
-          </CardContent>
+          </div>
         ) : filtered.length === 0 ? (
-          <CardContent className="py-20 text-center">
+          <div className="py-20 text-center">
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 rounded-full bg-muted">
                 <FileText className="w-5 h-5 text-muted-foreground" />
@@ -179,41 +247,55 @@ export default function Proposals() {
                 </Link>
               )}
             </div>
-          </CardContent>
+          </div>
         ) : (
-          <>
-            <div className="hidden sm:flex items-center gap-4 px-5 py-2.5 border-b border-border bg-muted/40">
-              <p className="flex-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">Proposal</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-20">Status</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-24 text-right">Amount</p>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide w-28">Created</p>
-              <div className="w-8" />
+          <div>
+            <div className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-2.5 border-b border-border bg-muted/30">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Client</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Proposal Name</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Start</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">End</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activity</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider text-right">Value</p>
+              <div className="w-6" />
             </div>
-            <CardContent className="p-0 divide-y divide-border">
+            <div className="divide-y divide-border">
               {filtered.map((proposal) => (
                 <div
                   key={proposal.id}
-                  className="flex items-center gap-4 px-5 py-4 hover-elevate"
+                  className="grid grid-cols-[1fr_1.5fr_110px_100px_100px_120px_90px_auto] items-center gap-3 px-6 py-3 hover:bg-muted/20 transition-colors"
                   data-testid={`row-proposal-${proposal.id}`}
                 >
-                  <div className="flex-1 min-w-0">
+                  <p className="text-sm truncate">{proposal.clientName}</p>
+                  <div className="min-w-0">
                     <Link href={`/proposals/${proposal.id}/edit`}>
                       <p className="text-sm font-medium truncate cursor-pointer hover:text-primary transition-colors">
                         {proposal.title}
                       </p>
                     </Link>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {proposal.clientName} · {proposal.clientEmail}
-                    </p>
                   </div>
-                  <div className="shrink-0 w-20">
+                  <div>
                     <StatusBadge status={proposal.status} />
                   </div>
-                  <p className="text-sm font-medium shrink-0 w-24 text-right">
-                    {formatCurrency(proposal.total)}
+                  <p className="text-xs text-muted-foreground">{formatDate(proposal.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {proposal.sentAt ? formatDate(proposal.sentAt) : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground shrink-0 w-28 hidden sm:block">
-                    {formatDate(proposal.createdAt)}
+                  <div>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                      {statusDisplay(proposal.status)}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {proposal.acceptedAt
+                        ? formatDate(proposal.acceptedAt)
+                        : proposal.sentAt
+                        ? formatDate(proposal.sentAt)
+                        : formatDate(proposal.createdAt)}
+                    </p>
+                  </div>
+                  <p className="text-sm font-medium text-right">
+                    {formatCurrency(proposal.total)}
                   </p>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -223,7 +305,7 @@ export default function Proposals() {
                         className="shrink-0"
                         data-testid={`menu-proposal-${proposal.id}`}
                       >
-                        <MoreHorizontal className="w-4 h-4" />
+                        <MoreVertical className="w-4 h-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">
@@ -264,10 +346,10 @@ export default function Proposals() {
                   </DropdownMenu>
                 </div>
               ))}
-            </CardContent>
-          </>
+            </div>
+          </div>
         )}
-      </Card>
+      </div>
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>

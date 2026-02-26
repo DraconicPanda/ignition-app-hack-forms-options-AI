@@ -11,8 +11,12 @@ import Dashboard from "@/pages/dashboard";
 import Clients from "@/pages/clients";
 import Proposals from "@/pages/proposals";
 import ProposalEditor from "@/pages/proposal-editor";
-import Invoices from "@/pages/invoices";
-import Payments from "@/pages/payments";
+import Deals from "@/pages/deals";
+import Billing from "@/pages/billing";
+import Collections from "@/pages/collections";
+import Payouts from "@/pages/payouts";
+import Services from "@/pages/services";
+import Forms from "@/pages/forms";
 import ClientView from "@/pages/client-view";
 
 function Router() {
@@ -23,8 +27,12 @@ function Router() {
       <Route path="/proposals" component={Proposals} />
       <Route path="/proposals/new" component={ProposalEditor} />
       <Route path="/proposals/:id/edit" component={ProposalEditor} />
-      <Route path="/invoices" component={Invoices} />
-      <Route path="/payments" component={Payments} />
+      <Route path="/deals" component={Deals} />
+      <Route path="/payments/billing" component={Billing} />
+      <Route path="/payments/collections" component={Collections} />
+      <Route path="/payments/payouts" component={Payouts} />
+      <Route path="/services" component={Services} />
+      <Route path="/forms" component={Forms} />
       <Route component={NotFound} />
     </Switch>
   );

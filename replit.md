@@ -1,22 +1,31 @@
 # Ignition — Proposal & Invoice Management App
 
-A full-stack business management tool for freelancers and agencies. Built with React, Express, TypeScript, and shadcn/ui.
+A full-stack business management tool for freelancers and agencies. Built with React, Express, TypeScript, and shadcn/ui. Visual design matches the real Ignition app.
 
 ## Features
 
 - **Dashboard** — Metrics overview: revenue, collected, outstanding, acceptance rate, recent proposals, outstanding invoices
-- **Clients** — Manage clients with status (prospect, client, inactive), contact info, notes
-- **Proposals** — Create/edit proposals with dynamic line items, send to clients
-- **Invoices** — Track invoices with due dates, status (unpaid, paid, overdue, void)
-- **Payments** — Record payments against invoices, track payment methods
+- **Deals** — Kanban board with stages: New, Qualifying, Negotiating, Closed. Summary metrics (Open, Likely to win, At risk, Avg deal value)
+- **Proposals** — Table with columns: Client, Proposal Name, Status, Start, End, Activity, Value. Filter tabs with counts (All, Draft, Awaiting acceptance, Lost, Accepted). Bulk actions (Send, Renew, More actions)
+- **Payments** — Split into 3 sub-pages:
+  - **Billing** — Table of billing items with Client, Service Name, Bill on Date, Price Type, Amount
+  - **Collections** — Table with Client, Invoice, Status, Billed On, Est. Payout, Payment Method, Payment Progress, Amount. Summary metrics
+  - **Payouts** — Grouped list of payouts by arrival date with Complete badges and totals
+- **Clients** — Table with status filters (All, Leads, Active, Inactive), search, action toolbar
+- **Services** — Table with Name, Price Type, Billing Mode, Active Services, Price, Price Insights (star ratings)
+- **Forms** — Table with Form Name, Completed, Awaiting Responses, Last Response
 - **Client View** — Public proposal page where clients can accept or decline
 
 ## UI Components
 
 - **TopNav** — Minimal top bar with sidebar toggle
-- **AppSidebar** — Dark navy sidebar matching Ignition branding, with "Create new" green dropdown, main nav (Home, Deals, Proposals, Payments, Clients, Services, Forms), secondary nav (Apps, Settings, Help), "Refer & earn" button, and user info footer
+- **AppSidebar** — Dark navy sidebar with:
+  - "ignition" branding with Zap icon, Search/Notifications buttons
+  - Green "Create new" dropdown (Proposal, Client, Deal)
+  - Main nav: Home, Deals, Proposals, Payments (expandable: Billing/Collections/Payouts), Clients, Services, Forms, Templates (expandable)
+  - Secondary nav: Apps, Settings, Help
+  - "Refer & earn" button and user info footer
 - **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Client statuses display as "Lead" (prospect/amber), "Active" (client/green), "Inactive" (gray) with rounded pill badges
-- **Clients page** — Table-based layout with filter tabs (All, Leads, Active, Inactive), search bar, result count, and action buttons (Create proposal, Request payment method, Archive)
 
 ## Architecture
 
@@ -64,10 +73,14 @@ A full-stack business management tool for freelancers and agencies. Built with R
 ## Pages
 
 - `/` — Dashboard
-- `/clients` — Client list
-- `/proposals` — Proposal list
+- `/deals` — Deals kanban board
+- `/proposals` — Proposals table
 - `/proposals/new` — New proposal editor
 - `/proposals/:id/edit` — Edit existing proposal
-- `/invoices` — Invoice list
-- `/payments` — Payment list
+- `/payments/billing` — Billing table
+- `/payments/collections` — Collections table
+- `/payments/payouts` — Payouts list
+- `/clients` — Client list
+- `/services` — Services table
+- `/forms` — Forms table
 - `/view/:token` — Client-facing proposal view (no sidebar)

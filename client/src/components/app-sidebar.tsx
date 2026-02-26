@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -8,9 +9,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarFooter,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   LayoutDashboard,
   FileText,
@@ -28,6 +37,10 @@ import {
   Search,
   Bell,
   ChevronDown,
+  ChevronRight,
+  CreditCard,
+  Wallet,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -40,13 +53,23 @@ import {
 
 const mainNav = [
   { title: "Home", url: "/", icon: LayoutDashboard },
-  { title: "Deals", url: "/invoices", icon: Handshake },
+  { title: "Deals", url: "/deals", icon: Handshake },
   { title: "Proposals", url: "/proposals", icon: FileText },
-  { title: "Payments", url: "/payments", icon: Banknote },
-  { title: "Clients", url: "/clients", icon: Users },
-  { title: "Services", url: "#services", icon: Layers },
-  { title: "Forms", url: "#forms", icon: FileStack },
 ];
+
+const paymentsSubNav = [
+  { title: "Billing", url: "/payments/billing" },
+  { title: "Collections", url: "/payments/collections" },
+  { title: "Payouts", url: "/payments/payouts" },
+];
+
+const lowerNav = [
+  { title: "Clients", url: "/clients", icon: Users },
+  { title: "Services", url: "/services", icon: Layers },
+  { title: "Forms", url: "/forms", icon: FileStack },
+];
+
+const templatesNav = { title: "Templates", icon: FileText };
 
 const secondaryNav = [
   { title: "Apps", url: "#apps", icon: AppWindow },
@@ -56,11 +79,15 @@ const secondaryNav = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const [paymentsOpen, setPaymentsOpen] = useState(location.startsWith("/payments"));
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const isActive = (url: string) => {
     if (url.startsWith("#")) return false;
     return url === "/" ? location === "/" : location.startsWith(url);
   };
+
+  const isPaymentsActive = location.startsWith("/payments");
 
   return (
     <Sidebar>
@@ -110,10 +137,10 @@ export function AppSidebar() {
                 Client
               </DropdownMenuItem>
             </Link>
-            <Link href="/invoices">
-              <DropdownMenuItem data-testid="menu-create-invoice">
+            <Link href="/deals">
+              <DropdownMenuItem data-testid="menu-create-deal">
                 <Handshake className="w-4 h-4 mr-2" />
-                Invoice
+                Deal
               </DropdownMenuItem>
             </Link>
           </DropdownMenuContent>
@@ -131,7 +158,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       asChild
                       data-active={active}
-                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium text-sidebar-foreground/80"
                     >
                       <Link href={item.url}>
                         <item.icon className="w-4 h-4" />
@@ -141,6 +168,69 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+
+              <Collapsible open={paymentsOpen} onOpenChange={setPaymentsOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                      data-active={isPaymentsActive}
+                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium text-sidebar-foreground/80"
+                    >
+                      <Banknote className="w-4 h-4" />
+                      <span>Payments</span>
+                      <ChevronRight className={`w-3.5 h-3.5 ml-auto transition-transform ${paymentsOpen ? "rotate-90" : ""}`} />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {paymentsSubNav.map((sub) => {
+                        const active = location === sub.url;
+                        return (
+                          <SidebarMenuSubItem key={sub.title}>
+                            <SidebarMenuSubButton
+                              asChild
+                              data-active={active}
+                              className="data-[active=true]:text-sidebar-primary data-[active=true]:font-medium text-sidebar-foreground/60"
+                            >
+                              <Link href={sub.url}>{sub.title}</Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
+              {lowerNav.map((item) => {
+                const active = isActive(item.url);
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      data-active={active}
+                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium text-sidebar-foreground/80"
+                    >
+                      <Link href={item.url}>
+                        <item.icon className="w-4 h-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+
+              <Collapsible open={templatesOpen} onOpenChange={setTemplatesOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton className="text-sidebar-foreground/80">
+                      <Receipt className="w-4 h-4" />
+                      <span>Templates</span>
+                      <ChevronRight className={`w-3.5 h-3.5 ml-auto transition-transform ${templatesOpen ? "rotate-90" : ""}`} />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                </SidebarMenuItem>
+              </Collapsible>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -157,7 +247,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       asChild
                       data-active={active}
-                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                      className="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground text-sidebar-foreground/60"
                     >
                       <Link href={item.url}>
                         <item.icon className="w-4 h-4" />
@@ -176,7 +266,7 @@ export function AppSidebar() {
         <Button
           variant="outline"
           size="sm"
-          className="w-full bg-transparent border-sidebar-border text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          className="w-full bg-transparent border-sidebar-border text-sidebar-foreground/80"
           data-testid="button-refer-earn"
         >
           <Gift className="w-4 h-4" />
