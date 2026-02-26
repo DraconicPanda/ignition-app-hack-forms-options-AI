@@ -12,6 +12,7 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import { LayoutDashboard, FileText, Users, Receipt, Banknote, Plus, Zap } from "lucide-react";
+import { SiQuickbooks } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -65,6 +66,32 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-2 mb-1">
+            Integrations
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild className="text-muted-foreground">
+                  <a href="#" data-testid="link-integration-quickbooks">
+                    <SiQuickbooks className="w-4 h-4" />
+                    <span>QuickBooks</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild className="text-muted-foreground">
+                  <a href="#" data-testid="link-integration-gusto">
+                    <Banknote className="w-4 h-4" />
+                    <span>Gusto</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

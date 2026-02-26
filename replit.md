@@ -14,7 +14,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 ## UI Components
 
 - **TopNav** — Top navigation bar with sidebar toggle, "New Proposal" shortcut button, and signed-in user display ("Alex PM")
-- **AppSidebar** — Left sidebar with navigation: Dashboard, Clients, Proposals, Invoices, Payments
+- **AppSidebar** — Left sidebar with navigation (Dashboard, Clients, Proposals, Invoices, Payments) and Integrations section (QuickBooks, Gusto)
 - **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Consistent status indicators across entities
 
 ## Architecture

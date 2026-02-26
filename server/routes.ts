@@ -232,10 +232,12 @@ export async function registerRoutes(
       const totalClients = clients.length;
       const activeClients = clients.filter((c) => c.status === "client").length;
 
+      const mrr = Math.round(revenue / 12);
+
       res.json({
         total: totalProposals, sent, accepted, declined, draft, revenue, pending, acceptanceRate,
         totalInvoices, unpaidInvoices, overdueInvoices, outstandingAmount, collectedAmount,
-        totalClients, activeClients,
+        totalClients, activeClients, mrr,
       });
     } catch { res.status(500).json({ message: "Failed to load metrics" }); }
   });

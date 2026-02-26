@@ -38,6 +38,7 @@ interface Metrics {
   collectedAmount: number;
   totalClients: number;
   activeClients: number;
+  mrr: number;
 }
 
 const metricCards = (m: Metrics) => [
@@ -64,6 +65,14 @@ const metricCards = (m: Metrics) => [
     icon: m.overdueInvoices > 0 ? AlertTriangle : Clock,
     iconClass: m.overdueInvoices > 0 ? "text-destructive" : "text-amber-600 dark:text-amber-400",
     bgClass: m.overdueInvoices > 0 ? "bg-destructive/10" : "bg-amber-50 dark:bg-amber-950/40",
+  },
+  {
+    label: "Estimated MRR",
+    value: formatCurrency(m.mrr),
+    sub: "from accepted proposals",
+    icon: TrendingUp,
+    iconClass: "text-blue-600 dark:text-blue-400",
+    bgClass: "bg-blue-50 dark:bg-blue-950/40",
   },
   {
     label: "Acceptance Rate",
@@ -110,9 +119,9 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {metricsLoading
-          ? Array.from({ length: 4 }).map((_, i) => (
+          ? Array.from({ length: 5 }).map((_, i) => (
               <Card key={i}>
                 <CardContent className="p-5">
                   <Skeleton className="h-4 w-24 mb-3" />

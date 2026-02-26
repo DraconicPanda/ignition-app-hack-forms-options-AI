@@ -1,0 +1,78 @@
+import React, {useState, useEffect} from "react";
+import { createProposal, listClients } from "../api/mockApi";
+import { useNavigate } from "react-router-dom";
+
+export default function ProposalEditor(){
+  const [title, setTitle] = useState("New proposal");
+  const [clientId, setClientId] = useState("");
+  const [services, setServices] = useState([{ id: "s1", name: "Service", qty: 1, price: 500 }]);
+  const [clients, setClients] = useState([]);
+  const navigate = useNavigate();
+
+  useEffect(()=>{ listClients().then(setClients); if(clients[0] && !clientId) setClientId(clients[0].id); },[clients]);
+
+  function updateService(idx, field, value){
+    const copy = services.slice();
+    copy[idx] = { ...copy[idx], [field]: field==="price" || field==="qty" ? Number(value) : value };
+    setServices(copy);
+  }
+  function addService(){
+    setServices(s => [...s, { id: 's' + Date.now(), name: "New service", qty: 1, price: 100 }]);
+  }
+  async function onSend(){
+    if(!clientId){ alert("Select a client"); return; }
+    const p = await createProposal({ clientId, title, services });
+    alert("Proposal sent (mock): " + p.id);
+    navigate(`/proposals/${p.id}`);
+  }
+
+  const total = services.reduce((s,x)=> s + (x.price || 0) * (x.qty || 1),0);
+
+  return (
+    <div>
+      <h1>Create Proposal</h1>
+      <div className="card">
+        <div className="flex-col">
+          <label className="small">Title</label>
+          <input className="input" value={title} onChange={e=>setTitle(e.target.value)} />
+        </div>
+
+        <div style={{height:12}}></div>
+
+        <div className="flex-col">
+          <label className="small">Client</label>
+          <select className="input" value={clientId} onChange={e=>setClientId(e.target.value)}>
+            <option value="">-- select client --</option>
+            {clients.map(c=> <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+
+        <div style={{height:12}}></div>
+
+        <div>
+          <label className="small">Services</label>
+          <div style={{marginTop:8}}>
+            {services.map((s, idx)=> (
+              <div key={s.id} style={{display:'grid',gridTemplateColumns:'1fr 90px 90px 110px',gap:8,marginBottom:8}}>
+                <input className="input" value={s.name} onChange={e=>updateService(idx,'name',e.target.value)} />
+                <input className="input" type="number" value={s.qty} onChange={e=>updateService(idx,'qty',e.target.value)} />
+                <input className="input" type="number" value={s.price} onChange={e=>updateService(idx,'price',e.target.value)} />
+                <div className="card" style={{alignSelf:'center'}}>${(s.qty * s.price).toFixed(2)}</div>
+              </div>
+            ))}
+            <button className="btn" onClick={addService}>Add service</button>
+          </div>
+        </div>
+
+        <div style={{marginTop:12, display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <div className="small">Total</div>
+          <div style={{fontWeight:700,fontSize:18}}>${total}</div>
+        </div>
+
+        <div style={{marginTop:12, display:'flex',gap:8}}>
+          <button className="btn" onClick={onSend}>Send proposal</button>
+        </div>
+      </div>
+    </div>
+  );
+}
