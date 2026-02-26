@@ -14,6 +14,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - **Clients** — Table with status filters (All, Leads, Active, Inactive), search, action toolbar
 - **Services** — Table with Name, Price Type, Billing Mode, Active Services, Price, Price Insights (star ratings)
 - **Forms** — Table with Form Name, Completed, Awaiting Responses, Last Response
+- **Proposal Builder** — 7-step wizard matching Ignition app: General (name, client, contract), Services (add from library with service type modal), Payments (Credit/Debit/ACH toggles), Terms (rich text editor with placeholders), Documents (signable documents table), Presentation (email/proposal preview with Introduction/Pricing/Next Steps sections), Send (summary with create & send)
 - **Client View** — Public proposal page where clients can accept or decline
 
 ## UI Components
@@ -75,8 +76,8 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - `/` — Dashboard
 - `/deals` — Deals kanban board
 - `/proposals` — Proposals table
-- `/proposals/new` — New proposal editor
-- `/proposals/:id/edit` — Edit existing proposal
+- `/proposals/new` — New proposal builder (7-step wizard)
+- `/proposals/:id/edit` — Edit existing proposal (7-step wizard)
 - `/payments/billing` — Billing table
 - `/payments/collections` — Collections table
 - `/payments/payouts` — Payouts list
