@@ -41,6 +41,7 @@ import {
   CreditCard,
   Wallet,
   Receipt,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -72,6 +73,7 @@ const lowerNav = [
 const templatesNav = { title: "Templates", icon: FileText };
 
 const secondaryNav = [
+  { title: "AI Prompt", url: "/ai-prompt", icon: Sparkles },
   { title: "Apps", url: "#apps", icon: AppWindow },
   { title: "Settings", url: "#settings", icon: Settings },
   { title: "Help", url: "#help", icon: HelpCircle },

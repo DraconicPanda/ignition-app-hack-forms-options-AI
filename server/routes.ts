@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertProposalSchema, updateProposalSchema, insertClientSchema, updateClientSchema, insertInvoiceSchema, updateInvoiceSchema, insertPaymentSchema } from "@shared/schema";
 import { z } from "zod";
+import { GoogleGenAI } from "@google/genai";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -240,6 +241,70 @@ export async function registerRoutes(
         totalClients, activeClients, mrr,
       });
     } catch { res.status(500).json({ message: "Failed to load metrics" }); }
+  });
+
+  // ── Gemini AI ──
+  const geminiRateLimit = new Map<string, number[]>();
+  const RATE_LIMIT_WINDOW = 60_000;
+  const RATE_LIMIT_MAX = 10;
+
+  function checkRateLimit(ip: string): boolean {
+    const now = Date.now();
+    const timestamps = (geminiRateLimit.get(ip) || []).filter(t => now - t < RATE_LIMIT_WINDOW);
+    if (timestamps.length >= RATE_LIMIT_MAX) return false;
+    timestamps.push(now);
+    geminiRateLimit.set(ip, timestamps);
+    return true;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+    httpOptions: {
+      apiVersion: "",
+      baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+    },
+  });
+
+  const AVAILABLE_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-3-flash-preview",
+    "gemini-3-pro-preview",
+    "gemini-3.1-pro-preview",
+  ];
+
+  app.get("/api/gemini/models", (_req, res) => {
+    res.json(AVAILABLE_MODELS);
+  });
+
+  app.post("/api/gemini/generate", async (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    if (!checkRateLimit(ip)) {
+      return res.status(429).json({ message: "Too many requests. Please wait a moment and try again." });
+    }
+    try {
+      const schema = z.object({
+        prompt: z.string().min(1, "Prompt is required"),
+        model: z.string().optional().default("gemini-2.5-flash"),
+      });
+      const { prompt, model } = schema.parse(req.body);
+
+      if (!AVAILABLE_MODELS.includes(model)) {
+        return res.status(400).json({ message: `Invalid model. Available: ${AVAILABLE_MODELS.join(", ")}` });
+      }
+
+      const response = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { maxOutputTokens: 8192 },
+      });
+
+      res.json({ text: response.text || "", model });
+    } catch (e) {
+      if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
+      console.error("Gemini error:", e);
+      res.status(500).json({ message: "Failed to generate content" });
+    }
   });
 
   return httpServer;

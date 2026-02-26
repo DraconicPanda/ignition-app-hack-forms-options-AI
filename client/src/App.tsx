@@ -18,6 +18,7 @@ import Payouts from "@/pages/payouts";
 import Services from "@/pages/services";
 import ServiceEditor from "@/pages/service-editor";
 import Forms from "@/pages/forms";
+import AiPromptPage from "@/pages/ai-prompt";
 import ClientView from "@/pages/client-view";
 
 function Router() {
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/services/new" component={ServiceEditor} />
       <Route path="/services/:id" component={ServiceEditor} />
       <Route path="/forms" component={Forms} />
+      <Route path="/ai-prompt" component={AiPromptPage} />
       <Route component={NotFound} />
     </Switch>
   );

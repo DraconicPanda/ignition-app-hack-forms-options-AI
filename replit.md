@@ -16,6 +16,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - **Forms** — Table with Form Name, Completed, Awaiting Responses, Last Response
 - **Proposal Builder** — 7-step wizard matching Ignition app: General (name, client, contract), Services (add from library with service type modal), Payments (Credit/Debit/ACH toggles), Terms (rich text editor with placeholders), Documents (signable documents table), Presentation (email/proposal preview with Introduction/Pricing/Next Steps sections), Send (summary with create & send)
 - **Client View** — Public proposal page where clients can accept or decline
+- **AI Prompt** — Interactive Gemini AI prompt editor: write, edit, and test prompts with model selection, response display, and copy-to-clipboard
 
 ## UI Components
 
@@ -24,7 +25,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
   - "ignition" branding with Zap icon, Search/Notifications buttons
   - Green "Create new" dropdown (Proposal, Client, Deal)
   - Main nav: Home, Deals, Proposals, Payments (expandable: Billing/Collections/Payouts), Clients, Services, Forms, Templates (expandable)
-  - Secondary nav: Apps, Settings, Help
+  - Secondary nav: AI Prompt, Apps, Settings, Help
   - "Refer & earn" button and user info footer
 - **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Client statuses display as "Lead" (prospect/amber), "Active" (client/green), "Inactive" (gray) with rounded pill badges
 
@@ -32,6 +33,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 
 - **Frontend:** React + TypeScript + Wouter (routing) + TanStack Query + shadcn/ui + Tailwind CSS
 - **Backend:** Express.js REST API
+- **AI:** Gemini via Replit AI Integrations (no API key needed, billed to credits)
 - **Storage:** In-memory (MemStorage) with seed data
 - **Shared:** Zod schemas in `shared/schema.ts` used by both frontend and backend
 
@@ -71,6 +73,10 @@ A full-stack business management tool for freelancers and agencies. Built with R
 ### Dashboard
 - `GET /api/dashboard/metrics` — all dashboard stats
 
+### Gemini AI
+- `GET /api/gemini/models` — list available models
+- `POST /api/gemini/generate` — generate content (body: `{prompt, model?}`)
+
 ## Pages
 
 - `/` — Dashboard
@@ -84,4 +90,5 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - `/clients` — Client list
 - `/services` — Services table
 - `/forms` — Forms table
+- `/ai-prompt` — AI Prompt editor (Gemini)
 - `/view/:token` — Client-facing proposal view (no sidebar)
