@@ -1753,9 +1753,9 @@ Only use service IDs from the catalog. Return valid JSON only.`;
 function ServiceRow({ service, onRemove, onDuplicate, onToggleOptional, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; onDuplicate: () => void; onToggleOptional: () => void; priceInsightsEnabled: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-3 items-center border-b border-gray-50" data-testid={`service-row-${service.id}`}>
-      <div className="flex items-center gap-1.5 min-w-0">
-        <span className="text-sm text-gray-900 truncate" data-testid={`text-service-name-${service.id}`}>{service.name}</span>
-        <Pencil className="w-3 h-3 text-gray-400 flex-shrink-0 cursor-pointer hover:text-gray-600" />
+      <div className="flex items-start gap-1.5 min-w-0">
+        <span className="text-sm text-gray-900 break-words" data-testid={`text-service-name-${service.id}`}>{service.name}</span>
+        <Pencil className="w-3 h-3 text-gray-400 flex-shrink-0 cursor-pointer hover:text-gray-600 mt-1" />
       </div>
       <div className="flex items-center gap-1 text-sm text-gray-600">
         <span className="text-xs text-gray-400">Fixed ..</span>
