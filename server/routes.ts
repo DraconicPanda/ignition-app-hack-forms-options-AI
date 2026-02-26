@@ -101,6 +101,18 @@ export async function registerRoutes(
     try {
       const p = await storage.sendProposal(req.params.id);
       if (!p) return res.status(404).json({ message: "Proposal not found" });
+      const today = new Date();
+      const dueDate = new Date(today.getTime() + 30 * 86400000).toISOString().split("T")[0];
+      await storage.createInvoice({
+        proposalId: p.id,
+        clientId: p.clientId ?? null,
+        clientName: p.clientName,
+        clientEmail: p.clientEmail,
+        amount: p.total,
+        status: "unpaid",
+        dueDate,
+        notes: `Invoice for: ${p.title}`,
+      });
       res.json(p);
     } catch { res.status(500).json({ message: "Failed to send proposal" }); }
   });

@@ -11,6 +11,12 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - **Payments** — Record payments against invoices, track payment methods
 - **Client View** — Public proposal page where clients can accept or decline
 
+## UI Components
+
+- **TopNav** — Top navigation bar with sidebar toggle, "New Proposal" shortcut button, and signed-in user display ("Alex PM")
+- **AppSidebar** — Left sidebar with navigation: Dashboard, Clients, Proposals, Invoices, Payments
+- **StatusBadge / ClientStatusBadge / InvoiceStatusBadge** — Consistent status indicators across entities
+
 ## Architecture
 
 - **Frontend:** React + TypeScript + Wouter (routing) + TanStack Query + shadcn/ui + Tailwind CSS
@@ -33,7 +39,7 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - `POST /api/proposals` — create proposal
 - `PATCH /api/proposals/:id` — update proposal
 - `DELETE /api/proposals/:id` — delete proposal
-- `POST /api/proposals/:id/send` — mark as sent, generate client token
+- `POST /api/proposals/:id/send` — mark as sent, generate client token, auto-create invoice
 
 ### Invoices
 - `GET /api/invoices` — list all invoices
