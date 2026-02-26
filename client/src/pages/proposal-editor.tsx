@@ -951,6 +951,7 @@ function ServicesStep({
   taxRatesEnabled, setTaxRatesEnabled,
 }: any) {
   const [serviceSearch, setServiceSearch] = useState("");
+  const [addServiceContext, setAddServiceContext] = useState<"monthly" | "one_time" | "other">("monthly");
   const [options, setOptions] = useState<ProposalOption[]>([
     { id: "opt1", name: "Option 1", description: "Accounting", recommended: false },
     { id: "opt2", name: "Option 2", description: "Accounting and tax", recommended: false },
@@ -995,7 +996,7 @@ function ServicesStep({
       price: svc.price,
       quantity: 1,
       billingMode: svc.billingMode,
-      billingFrequency: svc.billingMode === "Automatic" ? "monthly" : "one_time",
+      billingFrequency: addServiceContext,
       optional: false,
     };
     setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
@@ -1006,7 +1007,7 @@ function ServicesStep({
   };
 
   const addNewServiceToOption = (type: string) => {
-    const freq = type === "recurring" ? "monthly" : "one_time";
+    const freq = type === "recurring" ? "monthly" : type === "one-off" ? "one_time" : addServiceContext;
     const newService: ProposalService = {
       id: `new-${Date.now()}`,
       name: type === "recurring" ? "New Recurring Service" : type === "one-off" ? "New One-off Service" : "New Deposit Service",
@@ -1097,8 +1098,10 @@ function ServicesStep({
 
   const monthlyServices = activeServices.filter((s) => s.billingFrequency === "monthly");
   const oneTimeServices = activeServices.filter((s) => s.billingFrequency === "one_time");
+  const otherServices = activeServices.filter((s) => s.billingFrequency !== "monthly" && s.billingFrequency !== "one_time");
   const monthlyTotal = monthlyServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
   const oneTimeTotal = oneTimeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const otherTotal = otherServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
   const total = activeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
 
   const billingFreqLabel = billingFreq === "recurring"
@@ -1337,7 +1340,7 @@ function ServicesStep({
                 variant="outline"
                 size="sm"
                 className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs h-7"
-                onClick={() => setShowServiceDropdown(true)}
+                onClick={() => { setAddServiceContext("monthly"); setShowServiceDropdown(true); }}
                 data-testid="button-add-another-monthly"
               >
                 <Plus className="w-3 h-3 mr-1" />
@@ -1416,7 +1419,7 @@ function ServicesStep({
                 variant="outline"
                 size="sm"
                 className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs h-7"
-                onClick={() => setShowServiceDropdown(true)}
+                onClick={() => { setAddServiceContext("one_time"); setShowServiceDropdown(true); }}
                 data-testid="button-add-another-onetime"
               >
                 <Plus className="w-3 h-3 mr-1" />
@@ -1432,19 +1435,48 @@ function ServicesStep({
         </div>
       )}
 
-      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6" data-testid="section-other-services">
-        <h3 className="text-sm font-semibold text-gray-900 mb-1">Services billed at other times</h3>
-        <p className="text-xs text-gray-500 mb-3">Services billed upfront, on completion, quarterly or with a deposit.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs h-7"
-          onClick={() => setShowServiceDropdown(true)}
-          data-testid="button-add-other-service"
-        >
-          <Plus className="w-3 h-3 mr-1" />
-          Add service
-        </Button>
+      <div className="bg-white rounded-lg border border-gray-200 mb-6 overflow-hidden" data-testid="section-other-services">
+        <div className="p-4 pb-2">
+          <h3 className="text-sm font-semibold text-gray-900 mb-1">Services billed at other times</h3>
+          <p className="text-xs text-gray-500">Services billed upfront, on completion, quarterly or with a deposit.</p>
+        </div>
+
+        {otherServices.length > 0 && (
+          <div className="px-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_140px_100px_100px_70px_32px] gap-2 py-2 border-b border-gray-100">
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Service</span>
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price</span>
+              {priceInsightsEnabled && <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price insights</span>}
+              {!priceInsightsEnabled && <span />}
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Billing mode</span>
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Optional</span>
+              <span />
+            </div>
+
+            {otherServices.map((svc: ProposalService) => (
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+            ))}
+          </div>
+        )}
+
+        <div className="px-4 py-3 flex items-center justify-between border-t border-gray-100">
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs h-7"
+            onClick={() => { setAddServiceContext("other"); setShowServiceDropdown(true); }}
+            data-testid="button-add-other-service"
+          >
+            <Plus className="w-3 h-3 mr-1" />
+            Add service
+          </Button>
+          {otherServices.length > 0 && (
+            <div className="text-sm text-gray-600">
+              <span className="text-xs text-gray-400 mr-2">Subtotal excl. unit prices and tax</span>
+              <span className="font-semibold text-gray-900">${otherTotal.toFixed(2)}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center justify-between">
