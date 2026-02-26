@@ -284,43 +284,6 @@ export default function ProposalEditor() {
     createAndSendMutation.mutate(payload);
   };
 
-  const addServiceFromLibrary = (serviceId: string) => {
-    const svc = SERVICES_DATA.find((s) => s.id === serviceId);
-    if (!svc) return;
-    const newService: ProposalService = {
-      id: `${svc.id}-${Date.now()}`,
-      name: svc.name,
-      priceType: svc.priceType,
-      price: svc.price,
-      quantity: 1,
-      billingMode: svc.billingMode,
-      billingFrequency: svc.billingMode === "Automatic" ? "monthly" : "one_time",
-      optional: false,
-    };
-    setServices((prev) => [...prev, newService]);
-    setShowServiceDropdown(false);
-  };
-
-  const addNewService = (type: string) => {
-    const freq = type === "recurring" ? "monthly" : "one_time";
-    const newService: ProposalService = {
-      id: `new-${Date.now()}`,
-      name: type === "recurring" ? "New Recurring Service" : type === "one-off" ? "New One-off Service" : "New Deposit Service",
-      priceType: "Fixed",
-      price: 0,
-      quantity: 1,
-      billingMode: "Automatic",
-      billingFrequency: freq,
-      optional: false,
-    };
-    setServices((prev) => [...prev, newService]);
-    setShowServiceTypeModal(false);
-  };
-
-  const removeService = (id: string) => {
-    setServices((prev) => prev.filter((s) => s.id !== id));
-  };
-
   const copyClientLink = () => {
     if (!proposal?.clientToken) return;
     const url = `${window.location.origin}/view/${proposal.clientToken}`;
@@ -492,6 +455,7 @@ export default function ProposalEditor() {
         {currentStep === 2 && (
           <ServicesStep
             services={services}
+            setServices={setServices}
             showServiceDropdown={showServiceDropdown}
             setShowServiceDropdown={setShowServiceDropdown}
             showServiceTypeModal={showServiceTypeModal}
@@ -502,14 +466,6 @@ export default function ProposalEditor() {
             setPriceInsightsEnabled={setPriceInsightsEnabled}
             taxRatesEnabled={taxRatesEnabled}
             setTaxRatesEnabled={setTaxRatesEnabled}
-            addServiceFromLibrary={addServiceFromLibrary}
-            addNewService={addNewService}
-            removeService={removeService}
-            monthlyServices={monthlyServices}
-            oneTimeServices={oneTimeServices}
-            monthlyTotal={monthlyTotal}
-            oneTimeTotal={oneTimeTotal}
-            total={total}
           />
         )}
         {currentStep === 3 && (
@@ -568,42 +524,6 @@ export default function ProposalEditor() {
         )}
       </div>
 
-      <Dialog open={showServiceTypeModal} onOpenChange={setShowServiceTypeModal}>
-        <DialogContent className="sm:max-w-md" data-testid="dialog-service-type">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">What type of service?</DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-3 gap-3 mt-2">
-            <button
-              onClick={() => addNewService("recurring")}
-              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
-              data-testid="button-service-recurring"
-            >
-              <RefreshCw className="w-6 h-6 text-gray-600 mb-2" />
-              <span className="text-sm font-semibold text-gray-900">Recurring</span>
-              <span className="text-xs text-gray-500">Billed in cycles</span>
-            </button>
-            <button
-              onClick={() => addNewService("one-off")}
-              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
-              data-testid="button-service-oneoff"
-            >
-              <FileText className="w-6 h-6 text-gray-600 mb-2" />
-              <span className="text-sm font-semibold text-gray-900">One-off</span>
-              <span className="text-xs text-gray-500">Billed once</span>
-            </button>
-            <button
-              onClick={() => addNewService("deposit")}
-              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
-              data-testid="button-service-deposit"
-            >
-              <Building2 className="w-6 h-6 text-gray-600 mb-2" />
-              <span className="text-sm font-semibold text-gray-900">Deposit</span>
-              <span className="text-xs text-gray-500">Billed upfront, balance later</span>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -1023,15 +943,12 @@ interface ProposalOption {
 }
 
 function ServicesStep({
-  services, showServiceDropdown, setShowServiceDropdown,
+  services, setServices,
+  showServiceDropdown, setShowServiceDropdown,
   showServiceTypeModal, setShowServiceTypeModal,
   showProposalOptions, setShowProposalOptions,
   priceInsightsEnabled, setPriceInsightsEnabled,
   taxRatesEnabled, setTaxRatesEnabled,
-  addServiceFromLibrary, addNewService,
-  removeService,
-  monthlyServices, oneTimeServices,
-  monthlyTotal, oneTimeTotal, total,
 }: any) {
   const [serviceSearch, setServiceSearch] = useState("");
   const [options, setOptions] = useState<ProposalOption[]>([
@@ -1040,6 +957,13 @@ function ServicesStep({
     { id: "opt3", name: "Option 3", description: "Accounting, tax and consulting", recommended: false },
   ]);
   const [activeOptionId, setActiveOptionId] = useState("opt1");
+  const [optionServicesMap, setOptionServicesMap] = useState<Record<string, ProposalService[]>>(() => {
+    const initial: Record<string, ProposalService[]> = {};
+    initial["opt1"] = services as ProposalService[];
+    initial["opt2"] = [];
+    initial["opt3"] = [];
+    return initial;
+  });
   const [billingFreq, setBillingFreq] = useState("recurring");
   const [billingInterval, setBillingInterval] = useState(1);
   const [billingStart, setBillingStart] = useState("acceptance");
@@ -1048,9 +972,77 @@ function ServicesStep({
   const [onetimeBillOn, setOnetimeBillOn] = useState("acceptance");
   const [onetimeDelay, setOnetimeDelay] = useState(0);
 
+  const activeServices = optionServicesMap[activeOptionId] || [];
+
+  useEffect(() => {
+    const allServices = Object.values(optionServicesMap).flat();
+    const uniqueMap = new Map<string, ProposalService>();
+    allServices.forEach((s) => uniqueMap.set(s.id, s));
+    setServices(Array.from(uniqueMap.values()));
+  }, [optionServicesMap, setServices]);
+
   const filteredServices = SERVICES_DATA.filter((s) =>
     s.name.toLowerCase().includes(serviceSearch.toLowerCase())
   );
+
+  const addServiceToOption = (serviceId: string) => {
+    const svc = SERVICES_DATA.find((s) => s.id === serviceId);
+    if (!svc) return;
+    const newService: ProposalService = {
+      id: `${svc.id}-${Date.now()}`,
+      name: svc.name,
+      priceType: svc.priceType,
+      price: svc.price,
+      quantity: 1,
+      billingMode: svc.billingMode,
+      billingFrequency: svc.billingMode === "Automatic" ? "monthly" : "one_time",
+      optional: false,
+    };
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [activeOptionId]: [...(prev[activeOptionId] || []), newService],
+    }));
+    setShowServiceDropdown(false);
+  };
+
+  const addNewServiceToOption = (type: string) => {
+    const freq = type === "recurring" ? "monthly" : "one_time";
+    const newService: ProposalService = {
+      id: `new-${Date.now()}`,
+      name: type === "recurring" ? "New Recurring Service" : type === "one-off" ? "New One-off Service" : "New Deposit Service",
+      priceType: "Fixed",
+      price: 0,
+      quantity: 1,
+      billingMode: "Automatic",
+      billingFrequency: freq,
+      optional: false,
+    };
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [activeOptionId]: [...(prev[activeOptionId] || []), newService],
+    }));
+    setShowServiceTypeModal(false);
+  };
+
+  const removeServiceFromOption = (serviceId: string) => {
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [activeOptionId]: (prev[activeOptionId] || []).filter((s) => s.id !== serviceId),
+    }));
+  };
+
+  const duplicateServiceInOption = (serviceId: string) => {
+    const svc = activeServices.find((s) => s.id === serviceId);
+    if (!svc) return;
+    const dup: ProposalService = { ...svc, id: `${svc.id}-dup-${Date.now()}` };
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => {
+      const list = prev[activeOptionId] || [];
+      const idx = list.findIndex((s) => s.id === serviceId);
+      const updated = [...list];
+      updated.splice(idx + 1, 0, dup);
+      return { ...prev, [activeOptionId]: updated };
+    });
+  };
 
   const updateOption = (id: string, updates: Partial<ProposalOption>) => {
     setOptions((prev) => prev.map((o) => (o.id === id ? { ...o, ...updates } : o)));
@@ -1059,33 +1051,55 @@ function ServicesStep({
   const duplicateOption = (id: string) => {
     const src = options.find((o) => o.id === id);
     if (!src) return;
+    const newId = `opt-${Date.now()}`;
     const newOpt: ProposalOption = {
-      id: `opt-${Date.now()}`,
+      id: newId,
       name: `${src.name} (copy)`,
       description: src.description,
       recommended: false,
     };
     setOptions((prev) => [...prev, newOpt]);
-    setActiveOptionId(newOpt.id);
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [newId]: (prev[id] || []).map((s) => ({ ...s, id: `${s.id}-dup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` })),
+    }));
+    setActiveOptionId(newId);
   };
 
   const removeOption = (id: string) => {
+    if (options.length <= 1) return;
     setOptions((prev) => prev.filter((o) => o.id !== id));
-    if (activeOptionId === id && options.length > 1) {
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => {
+      const updated = { ...prev };
+      delete updated[id];
+      return updated;
+    });
+    if (activeOptionId === id) {
       setActiveOptionId(options.find((o) => o.id !== id)!.id);
     }
   };
 
   const addOption = () => {
+    const newId = `opt-${Date.now()}`;
     const newOpt: ProposalOption = {
-      id: `opt-${Date.now()}`,
+      id: newId,
       name: `Option ${options.length + 1}`,
       description: "",
       recommended: false,
     };
     setOptions((prev) => [...prev, newOpt]);
-    setActiveOptionId(newOpt.id);
+    setOptionServicesMap((prev: Record<string, ProposalService[]>) => ({
+      ...prev,
+      [newId]: [],
+    }));
+    setActiveOptionId(newId);
   };
+
+  const monthlyServices = activeServices.filter((s) => s.billingFrequency === "monthly");
+  const oneTimeServices = activeServices.filter((s) => s.billingFrequency === "one_time");
+  const monthlyTotal = monthlyServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const oneTimeTotal = oneTimeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const total = activeServices.reduce((sum, s) => sum + s.price * s.quantity, 0);
 
   const billingFreqLabel = billingFreq === "recurring"
     ? `every ${billingInterval === 1 ? "" : billingInterval + " "}month${billingInterval > 1 ? "s" : ""}`
@@ -1098,79 +1112,6 @@ function ServicesStep({
     : onetimeBillOn === "proposal_start" ? "on proposal start"
     : onetimeBillOn === "proposal_end" ? "on proposal end"
     : "on specific date";
-
-  if (services.length === 0) {
-    return (
-      <div className="max-w-2xl mx-auto py-8 px-4">
-        <div className="bg-white rounded-lg border border-gray-200 p-6" data-testid="section-services-empty">
-          <h2 className="text-base font-semibold text-gray-900 mb-1">Services</h2>
-          <Separator className="mb-5" />
-
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
-              <Zap className="w-8 h-8 text-indigo-400" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-1">Add services to your proposal</h3>
-              <p className="text-xs text-gray-500 mb-3">Select services from your Services library and customize it for the client.</p>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs"
-                  onClick={() => setShowServiceDropdown(true)}
-                  data-testid="button-add-service"
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Add service
-                </Button>
-              </div>
-
-              {showServiceDropdown && (
-                <div className="mt-3 border border-gray-200 rounded-lg bg-white shadow-lg w-full max-w-md" data-testid="dropdown-services">
-                  <div className="p-2">
-                    <Input
-                      placeholder="Select..."
-                      value={serviceSearch}
-                      onChange={(e) => setServiceSearch(e.target.value)}
-                      className="h-8 text-sm"
-                      autoFocus
-                      data-testid="input-service-search"
-                    />
-                  </div>
-                  <div className="max-h-48 overflow-y-auto border-t border-gray-100">
-                    {filteredServices.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => addServiceFromLibrary(s.id)}
-                        className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                        data-testid={`option-service-${s.id}`}
-                      >
-                        {s.name}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="border-t border-gray-100 p-2">
-                    <button
-                      onClick={() => {
-                        setShowServiceDropdown(false);
-                        setShowServiceTypeModal(true);
-                      }}
-                      className="w-full text-left px-3 py-2 text-sm text-indigo-600 font-medium hover:bg-indigo-50 rounded"
-                      data-testid="button-create-new-service"
-                    >
-                      + Create new service
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4">
@@ -1230,6 +1171,74 @@ function ServicesStep({
         </div>
       )}
 
+      {activeServices.length === 0 && (
+        <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6" data-testid="section-services-empty">
+          <h2 className="text-base font-semibold text-gray-900 mb-1">Services</h2>
+          <Separator className="mb-5" />
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
+              <Zap className="w-8 h-8 text-indigo-400" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-1">Add services to your proposal</h3>
+              <p className="text-xs text-gray-500 mb-3">Select services from your Services library and customize it for the client.</p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 text-xs"
+                  onClick={() => setShowServiceDropdown(true)}
+                  data-testid="button-add-service"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  Add service
+                </Button>
+              </div>
+              {showServiceDropdown && (
+                <div className="mt-3 border border-gray-200 rounded-lg bg-white shadow-lg w-full max-w-md" data-testid="dropdown-services">
+                  <div className="p-2">
+                    <Input
+                      placeholder="Select..."
+                      value={serviceSearch}
+                      onChange={(e) => setServiceSearch(e.target.value)}
+                      className="h-8 text-sm"
+                      autoFocus
+                      data-testid="input-service-search"
+                    />
+                  </div>
+                  <div className="max-h-48 overflow-y-auto border-t border-gray-100">
+                    {filteredServices.map((s) => (
+                      <button
+                        key={s.id}
+                        onClick={() => addServiceToOption(s.id)}
+                        className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                        data-testid={`option-service-${s.id}`}
+                      >
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="border-t border-gray-100 p-2">
+                    <button
+                      onClick={() => {
+                        setShowServiceDropdown(false);
+                        setShowServiceTypeModal(true);
+                      }}
+                      className="w-full text-left px-3 py-2 text-sm text-indigo-600 font-medium hover:bg-indigo-50 rounded"
+                      data-testid="button-create-new-service"
+                    >
+                      + Create new service
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeServices.length > 0 && (
+        <>
       <div className="flex items-center justify-end gap-4 mb-4">
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <span>Price insights</span>
@@ -1318,7 +1327,7 @@ function ServicesStep({
             </div>
 
             {monthlyServices.map((svc: ProposalService) => (
-              <ServiceRow key={svc.id} service={svc} onRemove={() => removeService(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
             ))}
           </div>
 
@@ -1397,7 +1406,7 @@ function ServicesStep({
             </div>
 
             {oneTimeServices.map((svc: ProposalService) => (
-              <ServiceRow key={svc.id} service={svc} onRemove={() => removeService(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
+              <ServiceRow key={svc.id} service={svc} onRemove={() => removeServiceFromOption(svc.id)} onDuplicate={() => duplicateServiceInOption(svc.id)} priceInsightsEnabled={priceInsightsEnabled} />
             ))}
           </div>
 
@@ -1457,7 +1466,7 @@ function ServicesStep({
         </div>
       </div>
 
-      {showServiceDropdown && services.length > 0 && (
+      {showServiceDropdown && activeServices.length > 0 && (
         <div className="fixed inset-0 z-50" onClick={() => setShowServiceDropdown(false)}>
           <div className="absolute left-1/2 top-1/3 -translate-x-1/2 border border-gray-200 rounded-lg bg-white shadow-lg w-full max-w-md" onClick={(e) => e.stopPropagation()} data-testid="dropdown-services-populated">
             <div className="p-2">
@@ -1474,7 +1483,7 @@ function ServicesStep({
               {SERVICES_DATA.filter((s) => s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map((s) => (
                 <button
                   key={s.id}
-                  onClick={() => addServiceFromLibrary(s.id)}
+                  onClick={() => addServiceToOption(s.id)}
                   className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
                   data-testid={`option-service-pop-${s.id}`}
                 >
@@ -1485,15 +1494,54 @@ function ServicesStep({
           </div>
         </div>
       )}
+        </>
+      )}
+
+      <Dialog open={showServiceTypeModal} onOpenChange={setShowServiceTypeModal}>
+        <DialogContent className="sm:max-w-md" data-testid="dialog-service-type">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">What type of service?</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-3 gap-3 mt-2">
+            <button
+              onClick={() => addNewServiceToOption("recurring")}
+              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
+              data-testid="button-service-recurring"
+            >
+              <RefreshCw className="w-6 h-6 text-gray-600 mb-2" />
+              <span className="text-sm font-semibold text-gray-900">Recurring</span>
+              <span className="text-xs text-gray-500">Billed in cycles</span>
+            </button>
+            <button
+              onClick={() => addNewServiceToOption("one-off")}
+              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
+              data-testid="button-service-oneoff"
+            >
+              <FileText className="w-6 h-6 text-gray-600 mb-2" />
+              <span className="text-sm font-semibold text-gray-900">One-off</span>
+              <span className="text-xs text-gray-500">Billed once</span>
+            </button>
+            <button
+              onClick={() => addNewServiceToOption("deposit")}
+              className="flex flex-col items-start p-4 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-left"
+              data-testid="button-service-deposit"
+            >
+              <Building2 className="w-6 h-6 text-gray-600 mb-2" />
+              <span className="text-sm font-semibold text-gray-900">Deposit</span>
+              <span className="text-xs text-gray-500">Billed upfront, balance later</span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function ServiceRow({ service, onRemove, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; priceInsightsEnabled: boolean }) {
+function ServiceRow({ service, onRemove, onDuplicate, priceInsightsEnabled }: { service: ProposalService; onRemove: () => void; onDuplicate: () => void; priceInsightsEnabled: boolean }) {
   return (
     <div className="grid grid-cols-[1fr_120px_120px_100px_80px_30px] gap-2 py-3 items-center border-b border-gray-50" data-testid={`service-row-${service.id}`}>
       <div className="flex items-center gap-1.5">
-        <span className="text-sm text-gray-900 truncate">{service.name}</span>
+        <span className="text-sm text-gray-900 truncate" data-testid={`text-service-name-${service.id}`}>{service.name}</span>
         <Pencil className="w-3 h-3 text-gray-400 flex-shrink-0 cursor-pointer hover:text-gray-600" />
       </div>
       <div className="flex items-center gap-1 text-sm text-gray-600">
@@ -1519,9 +1567,31 @@ function ServiceRow({ service, onRemove, priceInsightsEnabled }: { service: Prop
         <span className="text-xs text-gray-600">{service.billingMode}</span>
       </div>
       <Switch checked={service.optional} className="scale-75" data-testid={`switch-optional-${service.id}`} />
-      <button onClick={onRemove} className="text-gray-400 hover:text-gray-600" data-testid={`button-remove-service-${service.id}`}>
-        <MoreVertical className="w-4 h-4" />
-      </button>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button className="text-gray-400 hover:text-gray-600" data-testid={`button-service-menu-${service.id}`}>
+            <MoreVertical className="w-4 h-4" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-48 p-1" data-testid={`popover-service-actions-${service.id}`}>
+          <button
+            onClick={onDuplicate}
+            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-sm flex items-center gap-2"
+            data-testid={`button-duplicate-service-${service.id}`}
+          >
+            <Copy className="w-3.5 h-3.5" />
+            Duplicate service
+          </button>
+          <button
+            onClick={onRemove}
+            className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-gray-100 rounded-sm flex items-center gap-2"
+            data-testid={`button-remove-service-${service.id}`}
+          >
+            <X className="w-3.5 h-3.5" />
+            Remove service
+          </button>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
