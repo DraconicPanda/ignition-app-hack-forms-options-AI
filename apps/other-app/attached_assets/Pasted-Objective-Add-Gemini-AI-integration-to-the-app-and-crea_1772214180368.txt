@@ -1,0 +1,50 @@
+Objective
+Add Gemini AI integration to the app and create an editable "AI Prompt" component in the component library. The user wants to be able to write, edit, and test prompts against Gemini directly in the app UI — without going through the agent each time.
+Tasks
+T001: Install Gemini Integration
+
+Blocked By: []
+Details:
+Use Replit's Gemini AI Integration blueprint to set up Gemini access (no API key needed — uses Replit AI Integrations, billed to credits)
+
+Install the integration and copy the provided boilerplate code into the server (e.g., server/gemini.ts)
+Acceptance: Gemini client code is in the project and ready to use
+T002: Create Backend API Endpoint for Gemini
+
+Blocked By: [T001]
+Details:
+Add a POST /api/gemini/generate endpoint in server/routes.ts
+Accepts a JSON body with prompt (string) and optional model (string, defaults to a sensible model like gemini-2.5-flash)
+Calls Gemini's generateContent with the prompt and returns the response text
+Includes proper error handling and validation
+
+Files: server/routes.ts
+Acceptance: Endpoint returns Gemini-generated text when called with a prompt
+T003: Build the AI Prompt Component
+
+Blocked By: [T002]
+Details:
+Create client/src/components/custom/AiPrompt.tsx — a custom component matching the library's visual style
+Features:
+Editable textarea for the prompt (using the library's styling conventions)
+Model selector dropdown (using CustomSelect) to choose between available Gemini models
+"Generate" button to send the prompt
+Response display area showing Gemini's output
+Loading state while waiting for the response
+Error display if the request fails
+Copy-to-clipboard button for the response
+Props for customization: default prompt, default model, placeholder text, onResponse callback
+Accessible (labels, ARIA attributes) and responsive
+
+Files: client/src/components/custom/AiPrompt.tsx
+Acceptance: Component renders, accepts prompt input, and displays AI responses
+T004: Add AI Prompt Component to the Library Showcase
+
+Blocked By: [T003]
+Details:
+Import and add the AiPrompt component to the component library page
+Add it as a new section in the "Individual Components" area with a ComponentShowcase wrapper
+Show the component in a working, interactive state where the user can type prompts and get responses
+
+Files: client/src/pages/component-library.tsx
+Acceptance: AI Prompt component is visible in the library, fully interactive, and communicates with Gemini

@@ -73,9 +73,22 @@ A full-stack business management tool for freelancers and agencies. Built with R
 ### Dashboard
 - `GET /api/dashboard/metrics` — all dashboard stats
 
+### Forms
+- `GET /api/forms` — list all forms
+- `GET /api/forms/:id` — get single form
+- `POST /api/forms` — create form
+- `PATCH /api/forms/:id` — update form
+- `DELETE /api/forms/:id` — delete form
+- `POST /api/forms/:id/duplicate` — duplicate form
+- `GET /api/forms/:id/responses` — list form responses
+- `GET /api/forms/response-counts` — response count stats per form
+- `GET /api/public/forms/:id` — public form view
+- `POST /api/public/forms/:id/respond` — submit public form response
+
 ### Gemini AI
 - `GET /api/gemini/models` — list available models
 - `POST /api/gemini/generate` — generate content (body: `{prompt, model?}`)
+- `POST /api/gemini/generate-form` — AI-generate form questions from prompt
 
 ## Pages
 
@@ -89,6 +102,10 @@ A full-stack business management tool for freelancers and agencies. Built with R
 - `/payments/payouts` — Payouts list
 - `/clients` — Client list
 - `/services` — Services table
-- `/forms` — Forms table
+- `/forms` — Forms table with search, response counts, and action toolbar
+- `/forms/new` — Form builder (add questions, AI generate, preview)
+- `/forms/:id/edit` — Edit existing form
+- `/forms/:id` — Form detail with responses table and preview tab
+- `/f/:id` — Public form view (no sidebar, like client proposal view)
 - `/ai-prompt` — AI Prompt editor (Gemini)
 - `/view/:token` — Client-facing proposal view (no sidebar)

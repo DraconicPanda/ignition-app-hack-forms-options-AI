@@ -4,6 +4,8 @@ import {
   type Client, type InsertClient, type UpdateClient,
   type Invoice, type InsertInvoice, type UpdateInvoice,
   type Payment, type InsertPayment,
+  type Form, type InsertForm,
+  type FormResponse, type InsertFormResponse,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 
@@ -39,6 +41,16 @@ export interface IStorage {
   getPayment(id: string): Promise<Payment | undefined>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   getPaymentsByInvoice(invoiceId: string): Promise<Payment[]>;
+
+  getForms(): Promise<Form[]>;
+  getForm(id: string): Promise<Form | undefined>;
+  createForm(form: InsertForm): Promise<Form>;
+  updateForm(id: string, form: Partial<InsertForm>): Promise<Form | undefined>;
+  deleteForm(id: string): Promise<boolean>;
+  duplicateForm(id: string): Promise<Form | undefined>;
+  getFormResponses(formId: string): Promise<FormResponse[]>;
+  createFormResponse(response: InsertFormResponse): Promise<FormResponse>;
+  getResponseCounts(): Promise<Record<string, { completed: number; awaiting: number; lastResponse: string | null }>>;
 }
 
 export class MemStorage implements IStorage {
@@ -47,6 +59,8 @@ export class MemStorage implements IStorage {
   private proposalStore: Map<string, Proposal>;
   private invoiceStore: Map<string, Invoice>;
   private paymentStore: Map<string, Payment>;
+  private formStore: Map<string, Form>;
+  private formResponseStore: Map<string, FormResponse>;
 
   constructor() {
     this.users = new Map();
@@ -54,6 +68,8 @@ export class MemStorage implements IStorage {
     this.proposalStore = new Map();
     this.invoiceStore = new Map();
     this.paymentStore = new Map();
+    this.formStore = new Map();
+    this.formResponseStore = new Map();
     this.seedData();
   }
 
@@ -161,6 +177,73 @@ export class MemStorage implements IStorage {
     ];
 
     for (const pay of seedPayments) this.paymentStore.set(pay.id, pay);
+
+    const seedForms: Form[] = [
+      {
+        id: "form1", name: "New Lead",
+        description: "Collect client information with an online form",
+        introMessage: "Thank you for contacting us. We are looking forward to getting to know you.",
+        completionMessage: "Thank you!\n\nWe have received your information and will get back to you shortly.",
+        questions: [
+          { id: "q1", question: "What is your legal company name?", type: "short_text", required: true },
+          { id: "q2", question: "What stage is your business at?", type: "single_choice", required: true, options: ["Start-up", "Growth", "Established", "Other"] },
+          { id: "q3", question: "In what industry do you operate?", type: "short_text", required: true },
+          { id: "q4", question: "What accounting software do you use?", type: "short_text", required: true },
+          { id: "q5", question: "What are your plans and or goals for the next 12 months?", type: "long_text", required: true },
+          { id: "q6", question: "What services do you need?", type: "long_text", required: true },
+        ],
+        createdAt: ago(14), updatedAt: ago(14),
+      },
+      {
+        id: "form2", name: "Lead Qualification",
+        description: "Questions that help to better understand if a client is a good fit",
+        introMessage: "Let's get started.\n\nA few quick questions to help us understand your business, services you're looking for, and how we can support you.",
+        completionMessage: "Thanks — we're excited to connect.\n\nYour information is on its way to our team. We'll follow up shortly to learn more about your business and next steps.",
+        questions: [
+          { id: "lq1", question: "What is your annual revenue?", type: "single_choice", required: true, options: ["Under $100K", "$100K - $500K", "$500K - $1M", "Over $1M"] },
+          { id: "lq2", question: "How many employees do you have?", type: "single_choice", required: true, options: ["1-5", "6-20", "21-50", "50+"] },
+          { id: "lq3", question: "What services are you interested in?", type: "multiple_choice", required: true, options: ["Bookkeeping", "Tax Preparation", "Payroll", "Advisory", "Audit"] },
+          { id: "lq4", question: "When do you need to get started?", type: "single_choice", required: true, options: ["Immediately", "Within 1 month", "Within 3 months", "Just exploring"] },
+          { id: "lq5", question: "Is there anything else you'd like us to know?", type: "long_text", required: false },
+        ],
+        createdAt: ago(10), updatedAt: ago(10),
+      },
+      {
+        id: "form3", name: "Customer Feedback",
+        description: "Gather feedback from existing clients about our services",
+        introMessage: "We value your feedback!\n\nPlease take a few minutes to share your experience working with us. Your input helps us improve.",
+        completionMessage: "Thank you for your feedback!\n\nWe truly appreciate you taking the time to share your thoughts. Your feedback helps us serve you better.",
+        questions: [
+          { id: "cf1", question: "How satisfied are you with our services overall?", type: "single_choice", required: true, options: ["Very Satisfied", "Satisfied", "Neutral", "Dissatisfied", "Very Dissatisfied"] },
+          { id: "cf2", question: "Which services have you used?", type: "multiple_choice", required: true, options: ["Bookkeeping", "Tax Filing", "Payroll", "Financial Advisory", "Business Planning"] },
+          { id: "cf3", question: "What do you like most about working with us?", type: "long_text", required: false },
+          { id: "cf4", question: "How could we improve our services?", type: "long_text", required: false },
+        ],
+        createdAt: ago(7), updatedAt: ago(7),
+      },
+    ];
+
+    for (const f of seedForms) this.formStore.set(f.id, f);
+
+    const seedFormResponses: FormResponse[] = [
+      {
+        id: "fr1", formId: "form2",
+        answers: { lq1: "$100K - $500K", lq2: "6-20", lq3: ["Bookkeeping", "Tax Preparation"], lq4: "Within 1 month", lq5: "Looking forward to working together." },
+        completed: true, submittedAt: ago(5),
+      },
+      {
+        id: "fr2", formId: "form3",
+        answers: { cf1: "Very Satisfied", cf2: ["Bookkeeping", "Tax Filing"], cf3: "Great communication and timely delivery.", cf4: "More frequent check-ins would be nice." },
+        completed: true, submittedAt: ago(3),
+      },
+      {
+        id: "fr3", formId: "form3",
+        answers: { cf1: "Satisfied", cf2: ["Financial Advisory"], cf3: "Helpful insights for our business growth." },
+        completed: true, submittedAt: ago(1),
+      },
+    ];
+
+    for (const fr of seedFormResponses) this.formResponseStore.set(fr.id, fr);
   }
 
   async getUser(id: string) { return this.users.get(id); }
@@ -257,6 +340,54 @@ export class MemStorage implements IStorage {
     return p;
   }
   async getPaymentsByInvoice(invoiceId: string) { return Array.from(this.paymentStore.values()).filter((p) => p.invoiceId === invoiceId); }
+
+  async getForms() { return Array.from(this.formStore.values()).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()); }
+  async getForm(id: string) { return this.formStore.get(id); }
+  async createForm(form: InsertForm) {
+    const id = randomUUID();
+    const now = new Date();
+    const f: Form = { id, name: form.name, description: form.description, introMessage: form.introMessage ?? "", completionMessage: form.completionMessage ?? "", questions: form.questions ?? [], createdAt: now, updatedAt: now };
+    this.formStore.set(id, f);
+    return f;
+  }
+  async updateForm(id: string, form: Partial<InsertForm>) {
+    const existing = this.formStore.get(id);
+    if (!existing) return undefined;
+    const updated: Form = { ...existing, ...form, updatedAt: new Date() };
+    this.formStore.set(id, updated);
+    return updated;
+  }
+  async deleteForm(id: string) { return this.formStore.delete(id); }
+  async duplicateForm(id: string) {
+    const existing = this.formStore.get(id);
+    if (!existing) return undefined;
+    const newId = randomUUID();
+    const now = new Date();
+    const duplicated: Form = { ...existing, id: newId, name: `${existing.name} (Copy)`, createdAt: now, updatedAt: now };
+    this.formStore.set(newId, duplicated);
+    return duplicated;
+  }
+  async getFormResponses(formId: string) { return Array.from(this.formResponseStore.values()).filter((r) => r.formId === formId).sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()); }
+  async createFormResponse(response: InsertFormResponse) {
+    const id = randomUUID();
+    const fr: FormResponse = { id, formId: response.formId, answers: response.answers, completed: response.completed, submittedAt: new Date() };
+    this.formResponseStore.set(id, fr);
+    return fr;
+  }
+  async getResponseCounts() {
+    const counts: Record<string, { completed: number; awaiting: number; lastResponse: string | null }> = {};
+    for (const form of Array.from(this.formStore.values())) {
+      counts[form.id] = { completed: 0, awaiting: 0, lastResponse: null };
+    }
+    for (const r of Array.from(this.formResponseStore.values())) {
+      if (!counts[r.formId]) counts[r.formId] = { completed: 0, awaiting: 0, lastResponse: null };
+      if (r.completed) counts[r.formId].completed++;
+      else counts[r.formId].awaiting++;
+      const ts = new Date(r.submittedAt).toISOString();
+      if (!counts[r.formId].lastResponse || ts > counts[r.formId].lastResponse!) counts[r.formId].lastResponse = ts;
+    }
+    return counts;
+  }
 }
 
 export const storage = new MemStorage();

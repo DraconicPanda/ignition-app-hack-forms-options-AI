@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -16,248 +17,200 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Search, Plus, Pencil, Share2, MoreVertical, FileText } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Plus, Search, Pencil, Share2, MoreVertical, Trash2, Copy, FileText } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Form } from "@shared/schema";
+import { formatDistanceToNow } from "date-fns";
 
-interface FormItem {
-  id: string;
-  name: string;
-  description: string;
-  completed: number;
-  awaitingResponses: number;
-  lastResponse: string | null;
-}
-
-const SEED_FORMS: FormItem[] = [
-  {
-    id: "f1",
-    name: "Client Onboarding",
-    description: "Gather essential client details and preferences during onboarding",
-    completed: 14,
-    awaitingResponses: 3,
-    lastResponse: "2 days ago",
-  },
-  {
-    id: "f2",
-    name: "Engagement Letter",
-    description: "Collect signatures and acknowledgement for engagement terms",
-    completed: 22,
-    awaitingResponses: 1,
-    lastResponse: "1 week ago",
-  },
-  {
-    id: "f3",
-    name: "Tax Preparation Questionnaire",
-    description: "Detailed tax information collection for annual filing",
-    completed: 8,
-    awaitingResponses: 5,
-    lastResponse: "3 days ago",
-  },
-  {
-    id: "f4",
-    name: "New Lead",
-    description: "Collect client information with an online form",
-    completed: 0,
-    awaitingResponses: 0,
-    lastResponse: null,
-  },
-  {
-    id: "f5",
-    name: "Lead Qualification",
-    description: "Questions that help to better understand if a client is a good fit",
-    completed: 1,
-    awaitingResponses: 0,
-    lastResponse: "7 months ago",
-  },
-  {
-    id: "f6",
-    name: "Business Advisory Intake",
-    description: "Capture business goals, financials, and advisory scope",
-    completed: 6,
-    awaitingResponses: 2,
-    lastResponse: "5 days ago",
-  },
-  {
-    id: "f7",
-    name: "KYC Verification",
-    description: "Know Your Client identity and compliance verification",
-    completed: 31,
-    awaitingResponses: 0,
-    lastResponse: "1 day ago",
-  },
-  {
-    id: "f8",
-    name: "Feedback Survey",
-    description: "Post-engagement client satisfaction and feedback form",
-    completed: 10,
-    awaitingResponses: 4,
-    lastResponse: "2 weeks ago",
-  },
-];
-
-export default function Forms() {
+export default function FormsList() {
   const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
 
-  const filtered = SEED_FORMS.filter(
-    (f) => !search || f.name.toLowerCase().includes(search.toLowerCase())
+  const { data: forms, isLoading } = useQuery<Form[]>({
+    queryKey: ["/api/forms"],
+  });
+
+  const { data: responseCounts } = useQuery<Record<string, { completed: number; awaiting: number; lastResponse: string | null }>>({
+    queryKey: ["/api/forms/response-counts"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/forms/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/forms/response-counts"] });
+      toast({ title: "Form deleted" });
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/forms/${id}/duplicate`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
+      toast({ title: "Form duplicated" });
+    },
+  });
+
+  const filtered = forms?.filter(
+    (f) =>
+      f.name.toLowerCase().includes(search.toLowerCase()) ||
+      f.description.toLowerCase().includes(search.toLowerCase())
   );
 
-  const allSelected = filtered.length > 0 && filtered.every((f) => selectedIds.has(f.id));
-
-  function toggleAll() {
-    if (allSelected) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filtered.map((f) => f.id)));
-    }
-  }
-
-  function toggleOne(id: string) {
-    const next = new Set(selectedIds);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    setSelectedIds(next);
-  }
-
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
-        <h1 className="text-xl font-semibold tracking-tight" data-testid="text-forms-title">Forms</h1>
-        <Button size="sm" data-testid="button-new-form">
-          <Plus className="w-4 h-4" />
+    <div className="p-6 max-w-[1200px] mx-auto">
+      <div className="flex items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-semibold text-foreground" data-testid="text-page-title">Forms</h1>
+        <Button onClick={() => navigate("/forms/new")} data-testid="button-new-form">
+          <Plus className="w-4 h-4 mr-2" />
           New form
         </Button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border">
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Search..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 w-48"
-              data-testid="input-search-forms"
-            />
-          </div>
-          <span className="text-sm text-muted-foreground" data-testid="text-forms-count">
-            {filtered.length} results
-          </span>
+      <div className="flex items-center gap-3 mb-4">
+        <div className="relative w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+            data-testid="input-search-forms"
+          />
         </div>
-        {selectedIds.size > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">{selectedIds.size} selected</span>
-          </div>
+        {filtered && (
+          <span className="text-sm text-muted-foreground" data-testid="text-result-count">
+            {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+          </span>
         )}
       </div>
 
-      <div className="flex-1 overflow-auto">
-        {filtered.length === 0 ? (
-          <div className="py-20 text-center">
-            <div className="flex flex-col items-center gap-3">
-              <div className="p-3 rounded-full bg-muted">
-                <FileText className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <p className="text-sm font-medium" data-testid="text-no-forms">
-                {search ? "No forms match your search" : "No forms yet"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {search ? "Try adjusting your search term" : "Create your first form to get started"}
-              </p>
-              {!search && (
-                <Button size="sm" className="mt-1" data-testid="button-create-first-form">
-                  <Plus className="w-4 h-4" />
-                  Create Form
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="w-10">
-                  <Checkbox
-                    checked={allSelected}
-                    onCheckedChange={toggleAll}
-                    aria-label="Select all"
-                    data-testid="checkbox-select-all"
-                  />
-                </TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider">Form Name</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[120px]">Completed</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[180px]">Awaiting Responses</TableHead>
-                <TableHead className="text-xs font-medium uppercase tracking-wider w-[140px]">Last Response</TableHead>
-                <TableHead className="w-[120px]" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((form) => {
-                const isSelected = selectedIds.has(form.id);
+      <div className="border rounded-md">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[40%]">Form Name</TableHead>
+              <TableHead>Completed</TableHead>
+              <TableHead>Awaiting Responses</TableHead>
+              <TableHead>Last Response</TableHead>
+              <TableHead className="w-[120px]"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-10" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-10" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                </TableRow>
+              ))
+            ) : filtered && filtered.length > 0 ? (
+              filtered.map((form) => {
+                const counts = responseCounts?.[form.id];
                 return (
                   <TableRow
                     key={form.id}
-                    data-state={isSelected ? "selected" : undefined}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/forms/${form.id}`)}
                     data-testid={`row-form-${form.id}`}
                   >
                     <TableCell>
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={() => toggleOne(form.id)}
-                        aria-label={`Select ${form.name}`}
-                        data-testid={`checkbox-form-${form.id}`}
-                      />
-                    </TableCell>
-                    <TableCell>
                       <div>
-                        <p className="text-sm font-medium" data-testid={`text-form-name-${form.id}`}>{form.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{form.description}</p>
+                        <div className="font-medium text-foreground" data-testid={`text-form-name-${form.id}`}>{form.name}</div>
+                        <div className="text-sm text-muted-foreground">{form.description}</div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm" data-testid={`text-form-completed-${form.id}`}>
-                      {form.completed}
+                    <TableCell className="text-muted-foreground" data-testid={`text-completed-${form.id}`}>
+                      {counts?.completed ?? 0}
                     </TableCell>
-                    <TableCell
-                      className={`text-sm ${form.awaitingResponses > 0 ? "text-foreground" : "text-muted-foreground"}`}
-                      data-testid={`text-form-awaiting-${form.id}`}
-                    >
-                      {form.awaitingResponses}
+                    <TableCell className="text-muted-foreground" data-testid={`text-awaiting-${form.id}`}>
+                      {counts?.awaiting ?? 0}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground" data-testid={`text-form-last-response-${form.id}`}>
-                      {form.lastResponse ?? "-"}
+                    <TableCell className="text-muted-foreground" data-testid={`text-last-response-${form.id}`}>
+                      {counts?.lastResponse
+                        ? formatDistanceToNow(new Date(counts.lastResponse), { addSuffix: true })
+                        : "-"}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1 justify-end">
-                        <Button variant="ghost" size="icon" className="shrink-0" aria-label="Edit form" data-testid={`button-edit-form-${form.id}`}>
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => navigate(`/forms/${form.id}/edit`)}
+                          data-testid={`button-edit-form-${form.id}`}
+                        >
                           <Pencil className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="shrink-0" aria-label="Share form" data-testid={`button-share-form-${form.id}`}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            navigator.clipboard.writeText(`${window.location.origin}/f/${form.id}`);
+                            toast({ title: "Link copied to clipboard" });
+                          }}
+                          data-testid={`button-share-form-${form.id}`}
+                        >
                           <Share2 className="w-4 h-4" />
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="shrink-0" aria-label="More actions" data-testid={`button-more-form-${form.id}`}>
+                            <Button size="icon" variant="ghost" data-testid={`button-more-form-${form.id}`}>
                               <MoreVertical className="w-4 h-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem data-testid={`menu-duplicate-form-${form.id}`}>Duplicate</DropdownMenuItem>
-                            <DropdownMenuItem data-testid={`menu-archive-form-${form.id}`}>Archive</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive focus:text-destructive" data-testid={`menu-delete-form-${form.id}`}>Delete</DropdownMenuItem>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => duplicateMutation.mutate(form.id)}
+                              data-testid={`button-duplicate-form-${form.id}`}
+                            >
+                              <Copy className="w-4 h-4 mr-2" />
+                              Duplicate
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => deleteMutation.mutate(form.id)}
+                              className="text-destructive"
+                              data-testid={`button-delete-form-${form.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
                 );
-              })}
-            </TableBody>
-          </Table>
-        )}
+              })
+            ) : (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-12">
+                  <div className="flex flex-col items-center gap-3">
+                    <FileText className="w-10 h-10 text-muted-foreground/50" />
+                    <div>
+                      <p className="font-medium text-foreground">No forms yet</p>
+                      <p className="text-sm text-muted-foreground">Create your first form to start collecting information</p>
+                    </div>
+                    <Button onClick={() => navigate("/forms/new")} data-testid="button-new-form-empty">
+                      <Plus className="w-4 h-4 mr-2" />
+                      New form
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

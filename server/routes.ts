@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProposalSchema, updateProposalSchema, insertClientSchema, updateClientSchema, insertInvoiceSchema, updateInvoiceSchema, insertPaymentSchema } from "@shared/schema";
+import { insertProposalSchema, updateProposalSchema, insertClientSchema, updateClientSchema, insertInvoiceSchema, updateInvoiceSchema, insertPaymentSchema, insertFormSchema, insertFormResponseSchema } from "@shared/schema";
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 
@@ -243,6 +243,89 @@ export async function registerRoutes(
     } catch { res.status(500).json({ message: "Failed to load metrics" }); }
   });
 
+  // ── Forms ──
+  app.get("/api/forms", async (_req, res) => {
+    try { res.json(await storage.getForms()); }
+    catch { res.status(500).json({ message: "Failed to fetch forms" }); }
+  });
+
+  app.get("/api/forms/response-counts", async (_req, res) => {
+    try { res.json(await storage.getResponseCounts()); }
+    catch { res.status(500).json({ message: "Failed to fetch response counts" }); }
+  });
+
+  app.get("/api/forms/:id", async (req, res) => {
+    try {
+      const form = await storage.getForm(req.params.id);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      res.json(form);
+    } catch { res.status(500).json({ message: "Failed to fetch form" }); }
+  });
+
+  app.post("/api/forms", async (req, res) => {
+    try {
+      const data = insertFormSchema.parse(req.body);
+      res.status(201).json(await storage.createForm(data));
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.patch("/api/forms/:id", async (req, res) => {
+    try {
+      const data = insertFormSchema.partial().parse(req.body);
+      const form = await storage.updateForm(req.params.id, data);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      res.json(form);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.delete("/api/forms/:id", async (req, res) => {
+    try {
+      await storage.deleteForm(req.params.id);
+      res.status(204).end();
+    } catch { res.status(500).json({ message: "Failed to delete form" }); }
+  });
+
+  app.post("/api/forms/:id/duplicate", async (req, res) => {
+    try {
+      const form = await storage.duplicateForm(req.params.id);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      res.status(201).json(form);
+    } catch { res.status(500).json({ message: "Failed to duplicate form" }); }
+  });
+
+  app.get("/api/forms/:id/responses", async (req, res) => {
+    try { res.json(await storage.getFormResponses(req.params.id)); }
+    catch { res.status(500).json({ message: "Failed to fetch responses" }); }
+  });
+
+  // ── Public Forms ──
+  app.get("/api/public/forms/:id", async (req, res) => {
+    try {
+      const form = await storage.getForm(req.params.id);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      res.json(form);
+    } catch { res.status(500).json({ message: "Failed to fetch form" }); }
+  });
+
+  app.post("/api/public/forms/:id/respond", async (req, res) => {
+    try {
+      const form = await storage.getForm(req.params.id);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      const data = insertFormResponseSchema.parse({
+        formId: req.params.id,
+        answers: req.body.answers || {},
+        completed: req.body.completed ?? false,
+      });
+      res.status(201).json(await storage.createFormResponse(data));
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
   // ── Gemini AI ──
   const geminiRateLimit = new Map<string, number[]>();
   const RATE_LIMIT_WINDOW = 60_000;
@@ -304,6 +387,101 @@ export async function registerRoutes(
       if (e instanceof z.ZodError) return res.status(400).json({ message: e.errors });
       console.error("Gemini error:", e);
       res.status(500).json({ message: "Failed to generate content" });
+    }
+  });
+
+  app.post("/api/gemini/generate-form", async (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    if (!checkRateLimit(ip)) {
+      return res.status(429).json({ message: "Too many requests. Please wait a moment and try again." });
+    }
+    try {
+      const { prompt } = req.body;
+      if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+        return res.status(400).json({ message: "prompt is required" });
+      }
+
+      const systemPrompt = `You are a form builder assistant. Given a user's description of a form they need, generate a complete form specification as JSON.
+
+The JSON must have this exact structure:
+{
+  "name": "Form name",
+  "description": "Brief description of the form",
+  "introMessage": "A welcoming intro message shown before the form questions",
+  "completionMessage": "A thank you message shown after submission",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "The question text",
+      "type": "short_text | long_text | single_choice | multiple_choice",
+      "required": true,
+      "options": ["Option 1", "Option 2"]
+    }
+  ]
+}
+
+Rules for choosing question types:
+- "short_text": For names, emails, phone numbers, single-word or short phrase answers
+- "long_text": For detailed responses, descriptions, feedback, goals, plans, open-ended questions
+- "single_choice": When the user should pick exactly ONE option from a list (yes/no, rating scales, categories, stages)
+- "multiple_choice": When the user can pick MULTIPLE options from a list (services needed, features wanted, interests)
+
+For single_choice and multiple_choice, always include an "options" array with sensible choices.
+For short_text and long_text, do not include the "options" field.
+
+Generate unique IDs for each question (q1, q2, q3, etc.).
+Make the form professional and thorough but not overwhelming (5-8 questions typically).
+Return ONLY valid JSON, no markdown, no explanation.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          { role: "user", parts: [{ text: systemPrompt + "\n\nUser request: " + prompt }] }
+        ],
+      });
+
+      let text = response.text || "";
+      text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
+
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        return res.status(400).json({ message: "AI returned an invalid response. Please try again." });
+      }
+
+      let formData;
+      try {
+        formData = JSON.parse(jsonMatch[0]);
+      } catch {
+        return res.status(400).json({ message: "AI returned invalid JSON. Please try rephrasing your request." });
+      }
+
+      const validTypes = ["short_text", "long_text", "single_choice", "multiple_choice"];
+      const questions = (Array.isArray(formData.questions) ? formData.questions : []).map((q: any, i: number) => {
+        const type = validTypes.includes(q.type) ? q.type : "short_text";
+        const base: any = {
+          id: q.id || `q${i + 1}`,
+          question: typeof q.question === "string" ? q.question : `Question ${i + 1}`,
+          type,
+          required: typeof q.required === "boolean" ? q.required : true,
+        };
+        if (type === "single_choice" || type === "multiple_choice") {
+          base.options = Array.isArray(q.options) && q.options.length > 0
+            ? q.options.map((o: any) => String(o))
+            : ["Option 1", "Option 2"];
+        }
+        return base;
+      });
+
+      res.json({
+        name: typeof formData.name === "string" ? formData.name : "Untitled Form",
+        description: typeof formData.description === "string" ? formData.description : "",
+        introMessage: typeof formData.introMessage === "string" ? formData.introMessage : "",
+        completionMessage: typeof formData.completionMessage === "string" ? formData.completionMessage : "Thank you for your submission!",
+        questions,
+      });
+    } catch (error: any) {
+      console.error("Gemini form generation error:", error);
+      res.status(500).json({ message: error.message || "Failed to generate form" });
     }
   });
 

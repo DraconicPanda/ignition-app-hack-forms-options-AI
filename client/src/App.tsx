@@ -18,6 +18,9 @@ import Payouts from "@/pages/payouts";
 import Services from "@/pages/services";
 import ServiceEditor from "@/pages/service-editor";
 import Forms from "@/pages/forms";
+import FormEditor from "@/pages/form-editor";
+import FormDetail from "@/pages/form-detail";
+import PublicForm from "@/pages/public-form";
 import AiPromptPage from "@/pages/ai-prompt";
 import ClientView from "@/pages/client-view";
 
@@ -37,6 +40,9 @@ function Router() {
       <Route path="/services/new" component={ServiceEditor} />
       <Route path="/services/:id" component={ServiceEditor} />
       <Route path="/forms" component={Forms} />
+      <Route path="/forms/new" component={FormEditor} />
+      <Route path="/forms/:id/edit" component={FormEditor} />
+      <Route path="/forms/:id" component={FormDetail} />
       <Route path="/ai-prompt" component={AiPromptPage} />
       <Route component={NotFound} />
     </Switch>
@@ -65,6 +71,7 @@ function App() {
       <TooltipProvider>
         <Switch>
           <Route path="/view/:token" component={ClientView} />
+          <Route path="/f/:id" component={PublicForm} />
           <Route>
             <AppShell />
           </Route>

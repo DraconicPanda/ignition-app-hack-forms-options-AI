@@ -141,3 +141,63 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Payment = typeof payments.$inferSelect;
 export type PaymentMethod = "bank_transfer" | "credit_card" | "check" | "cash" | "other";
+
+export const questionTypeEnum = z.enum(["short_text", "long_text", "single_choice", "multiple_choice"]);
+export type QuestionType = z.infer<typeof questionTypeEnum>;
+
+export const questionSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  type: questionTypeEnum,
+  required: z.boolean(),
+  options: z.array(z.string()).optional(),
+});
+
+export type Question = z.infer<typeof questionSchema>;
+
+export interface Form {
+  id: string;
+  name: string;
+  description: string;
+  introMessage: string;
+  completionMessage: string;
+  questions: Question[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface InsertForm {
+  name: string;
+  description: string;
+  introMessage?: string;
+  completionMessage?: string;
+  questions?: Question[];
+}
+
+export const insertFormSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+  introMessage: z.string().default(""),
+  completionMessage: z.string().default(""),
+  questions: z.array(questionSchema).default([]),
+});
+
+export interface FormResponse {
+  id: string;
+  formId: string;
+  answers: Record<string, string | string[]>;
+  completed: boolean;
+  submittedAt: Date;
+}
+
+export interface InsertFormResponse {
+  formId: string;
+  answers: Record<string, string | string[]>;
+  completed: boolean;
+}
+
+export const insertFormResponseSchema = z.object({
+  formId: z.string(),
+  answers: z.record(z.union([z.string(), z.array(z.string())])).default({}),
+  completed: z.boolean().default(false),
+});
