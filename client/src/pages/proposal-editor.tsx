@@ -119,6 +119,9 @@ export default function ProposalEditor() {
   const proposalId = paramsEdit?.id;
   const { toast } = useToast();
 
+  const searchParams = new URLSearchParams(window.location.search);
+  const fromResponseId = searchParams.get("fromResponse");
+
   const [currentStep, setCurrentStep] = useState(1);
   const [proposalName, setProposalName] = useState("Untitled Proposal");
   const [isEditingName, setIsEditingName] = useState(false);
@@ -148,6 +151,7 @@ export default function ProposalEditor() {
   const [nextStepsExpanded, setNextStepsExpanded] = useState(false);
   const [presentationTab, setPresentationTab] = useState<"email" | "proposal">("email");
   const [copied, setCopied] = useState(false);
+  const [formResponseContext, setFormResponseContext] = useState<string>("");
 
   const { data: proposal, isLoading } = useQuery<Proposal>({
     queryKey: ["/api/proposals", proposalId],
@@ -157,6 +161,52 @@ export default function ProposalEditor() {
   const { data: clientsList } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
   });
+
+  const { data: formResponseData } = useQuery<{ response: any; form: any }>({
+    queryKey: ["/api/forms/responses", fromResponseId],
+    enabled: !!fromResponseId,
+  });
+
+  useEffect(() => {
+    if (formResponseData && fromResponseId) {
+      const { response, form } = formResponseData;
+      if (form && response) {
+        if (!response.completed) {
+          toast({
+            title: "Incomplete response",
+            description: "This form response is not yet completed. AI suggestions may be less accurate.",
+            variant: "destructive",
+          });
+        }
+
+        const clientName = response.answers?.tx2 || response.answers?.q1 || "";
+        if (clientName) {
+          setProposalName(`${form.name} — ${clientName}`);
+        } else {
+          setProposalName(`${form.name} Proposal`);
+        }
+
+        const contextParts: string[] = [];
+        contextParts.push(`Form: ${form.name}`);
+        if (form.description) contextParts.push(`Description: ${form.description}`);
+        contextParts.push("Client responses:");
+        for (const q of form.questions || []) {
+          const answer = response.answers?.[q.id];
+          if (answer) {
+            const displayAnswer = Array.isArray(answer) ? answer.join(", ") : answer;
+            contextParts.push(`  Q: ${q.question}`);
+            contextParts.push(`  A: ${displayAnswer}`);
+          }
+        }
+        setFormResponseContext(contextParts.join("\n"));
+
+        toast({
+          title: "Form response loaded",
+          description: `Creating proposal from "${form.name}" response. Use AI Suggest in the Services step to auto-populate services based on their answers.`,
+        });
+      }
+    }
+  }, [formResponseData, fromResponseId]);
 
   useEffect(() => {
     if (proposal) {
@@ -378,6 +428,18 @@ export default function ProposalEditor() {
         </div>
       </div>
 
+      {formResponseContext && (
+        <div className="px-6 py-3 bg-blue-50 border-b border-blue-200 flex items-center gap-3" data-testid="banner-form-response">
+          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100">
+            <Zap className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-blue-900">Proposal created from form response</p>
+            <p className="text-xs text-blue-700">Navigate to the Services step and click "AI Suggest Services" to auto-populate services based on the client's inquiry answers.</p>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center px-6 py-2 bg-white border-b border-gray-200 gap-0">
         {STEPS.map((step, i) => (
           <button
@@ -470,6 +532,7 @@ export default function ProposalEditor() {
             setTaxRatesEnabled={setTaxRatesEnabled}
             proposalName={proposalName}
             clientName={clientsList?.find((c: Client) => c.id === selectedClientId)?.name || ""}
+            formResponseContext={formResponseContext}
           />
         )}
         {currentStep === 3 && (
@@ -953,7 +1016,7 @@ function ServicesStep({
   showProposalOptions, setShowProposalOptions,
   priceInsightsEnabled, setPriceInsightsEnabled,
   taxRatesEnabled, setTaxRatesEnabled,
-  proposalName, clientName,
+  proposalName, clientName, formResponseContext,
 }: any) {
   const [serviceSearch, setServiceSearch] = useState("");
   const [addServiceContext, setAddServiceContext] = useState<"monthly" | "one_time" | "other">("monthly");
@@ -1118,7 +1181,15 @@ function ServicesStep({
       const catalogSummary = SERVICES_DATA.map((s) => `${s.id}|${s.name}|${s.price}|${s.priceType}|${s.billingMode}`).join("\n");
       const opt1Summary = opt1Services.map((s) => `${s.name} ($${s.price})`).join(", ") || "No services yet";
 
-      const prompt = `You are a business proposal assistant. A proposal called "${proposalName || "Untitled"}" is being created${clientName ? ` for client "${clientName}"` : ""}.
+      const formContext = formResponseContext ? `
+
+IMPORTANT — The client filled out an inquiry form. Use their answers below to tailor your service recommendations:
+${formResponseContext}
+
+Based on the client's answers, prioritize services that match their stated needs and business type.
+` : "";
+
+      const prompt = `You are a business proposal assistant. A proposal called "${proposalName || "Untitled"}" is being created${clientName ? ` for client "${clientName}"` : ""}.${formContext}
 
 Option 1 currently has these services: ${opt1Summary}
 

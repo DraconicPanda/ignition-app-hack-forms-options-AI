@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Share2, Pencil } from "lucide-react";
+import { Share2, Pencil, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FormPreview } from "@/components/form-preview";
 import type { Form, FormResponse } from "@shared/schema";
@@ -22,7 +22,7 @@ import { formatDistanceToNow } from "date-fns";
 export default function FormDetail() {
   const params = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const [mainTab, setMainTab] = useState("preview");
+  const [mainTab, setMainTab] = useState("responses");
   const { toast } = useToast();
 
   const { data: form, isLoading } = useQuery<Form>({
@@ -107,6 +107,7 @@ export default function FormDetail() {
 }
 
 function ResponsesTab({ form, responses }: { form: Form; responses: FormResponse[] }) {
+  const [, navigate] = useLocation();
   if (responses.length === 0) {
     return (
       <div className="text-center py-16">
@@ -126,6 +127,7 @@ function ResponsesTab({ form, responses }: { form: Form; responses: FormResponse
               <TableHead key={q.id}>{q.question || "Untitled"}</TableHead>
             ))}
             <TableHead>Submitted</TableHead>
+            <TableHead className="w-[120px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -146,6 +148,19 @@ function ResponsesTab({ form, responses }: { form: Form; responses: FormResponse
               })}
               <TableCell className="text-muted-foreground">
                 {formatDistanceToNow(new Date(response.submittedAt), { addSuffix: true })}
+              </TableCell>
+              <TableCell>
+                {response.completed && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(`/proposals/new?fromResponse=${response.id}`)}
+                    data-testid={`button-create-proposal-${response.id}`}
+                  >
+                    <FileText className="w-3.5 h-3.5 mr-1.5" />
+                    Create Proposal
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           ))}

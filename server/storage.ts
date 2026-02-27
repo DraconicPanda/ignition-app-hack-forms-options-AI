@@ -49,6 +49,7 @@ export interface IStorage {
   deleteForm(id: string): Promise<boolean>;
   duplicateForm(id: string): Promise<Form | undefined>;
   getFormResponses(formId: string): Promise<FormResponse[]>;
+  getFormResponse(id: string): Promise<FormResponse | undefined>;
   createFormResponse(response: InsertFormResponse): Promise<FormResponse>;
   getResponseCounts(): Promise<Record<string, { completed: number; awaiting: number; lastResponse: string | null }>>;
 }
@@ -209,6 +210,25 @@ export class MemStorage implements IStorage {
         createdAt: ago(10), updatedAt: ago(10),
       },
       {
+        id: "form4", name: "Tax Service Inquiry Form",
+        description: "Gather information from prospective tax clients to build a tailored proposal",
+        introMessage: "Welcome!\n\nThank you for your interest in our tax services. Please answer the following questions so we can prepare a tailored proposal for your business.",
+        completionMessage: "Thank you for completing the inquiry!\n\nOur team will review your responses and prepare a customized proposal for you shortly.",
+        questions: [
+          { id: "tx1", question: "What is your full name?", type: "short_text", required: true },
+          { id: "tx2", question: "What is your business name?", type: "short_text", required: true },
+          { id: "tx3", question: "What is your email address?", type: "short_text", required: true },
+          { id: "tx4", question: "What type of business entity are you?", type: "single_choice", required: true, options: ["Sole Proprietorship", "LLC", "S-Corporation", "C-Corporation", "Partnership", "Nonprofit"] },
+          { id: "tx5", question: "What is your estimated annual revenue?", type: "single_choice", required: true, options: ["Under $100K", "$100K - $250K", "$250K - $500K", "$500K - $1M", "Over $1M"] },
+          { id: "tx6", question: "How many employees do you have?", type: "single_choice", required: true, options: ["Just me", "2-5", "6-20", "21-50", "50+"] },
+          { id: "tx7", question: "Which tax services are you interested in?", type: "multiple_choice", required: true, options: ["Tax Return Preparation", "Tax Planning & Projections", "Payroll Tax Services", "Sales & Use Tax", "IRS Audit Protection", "Bookkeeping", "Financial Advisory"] },
+          { id: "tx8", question: "Do you currently use accounting software?", type: "single_choice", required: true, options: ["QuickBooks", "Xero", "FreshBooks", "Wave", "None", "Other"] },
+          { id: "tx9", question: "What are your biggest pain points with your current tax situation?", type: "long_text", required: true },
+          { id: "tx10", question: "When do you need to get started?", type: "single_choice", required: true, options: ["Immediately", "Within 1 month", "Within 3 months", "Next tax season"] },
+        ],
+        createdAt: ago(3), updatedAt: ago(3),
+      },
+      {
         id: "form3", name: "Customer Feedback",
         description: "Gather feedback from existing clients about our services",
         introMessage: "We value your feedback!\n\nPlease take a few minutes to share your experience working with us. Your input helps us improve.",
@@ -240,6 +260,22 @@ export class MemStorage implements IStorage {
         id: "fr3", formId: "form3",
         answers: { cf1: "Satisfied", cf2: ["Financial Advisory"], cf3: "Helpful insights for our business growth." },
         completed: true, submittedAt: ago(1),
+      },
+      {
+        id: "fr4", formId: "form4",
+        answers: {
+          tx1: "Sarah Mitchell",
+          tx2: "Mitchell & Co Consulting",
+          tx3: "sarah@mitchellco.com",
+          tx4: "S-Corporation",
+          tx5: "$250K - $500K",
+          tx6: "6-20",
+          tx7: ["Tax Return Preparation", "Tax Planning & Projections", "Payroll Tax Services", "Bookkeeping"],
+          tx8: "QuickBooks",
+          tx9: "We've been handling taxes ourselves but as we grow it's getting too complex. We need help with quarterly estimates, payroll compliance, and year-end planning. We also had some issues with late filings last year.",
+          tx10: "Within 1 month",
+        },
+        completed: true, submittedAt: ago(0.5),
       },
     ];
 
@@ -368,6 +404,7 @@ export class MemStorage implements IStorage {
     return duplicated;
   }
   async getFormResponses(formId: string) { return Array.from(this.formResponseStore.values()).filter((r) => r.formId === formId).sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()); }
+  async getFormResponse(id: string) { return this.formResponseStore.get(id); }
   async createFormResponse(response: InsertFormResponse) {
     const id = randomUUID();
     const fr: FormResponse = { id, formId: response.formId, answers: response.answers, completed: response.completed, submittedAt: new Date() };

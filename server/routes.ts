@@ -302,6 +302,15 @@ export async function registerRoutes(
     catch { res.status(500).json({ message: "Failed to fetch responses" }); }
   });
 
+  app.get("/api/forms/responses/:responseId", async (req, res) => {
+    try {
+      const response = await storage.getFormResponse(req.params.responseId);
+      if (!response) return res.status(404).json({ message: "Response not found" });
+      const form = await storage.getForm(response.formId);
+      res.json({ response, form });
+    } catch { res.status(500).json({ message: "Failed to fetch response" }); }
+  });
+
   // ── Public Forms ──
   app.get("/api/public/forms/:id", async (req, res) => {
     try {
